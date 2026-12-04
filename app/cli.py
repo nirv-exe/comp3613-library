@@ -23,9 +23,13 @@ def _ensure_models_loaded() -> None:
 
 
 def cmd_init(args: argparse.Namespace) -> None:
-    """Create database tables (drops existing by default) and seed demo users."""
+    """Create database tables and seed demo users."""
     from app.config import get_settings, mask_database_uri
     from app.database import drop_all, ensure_db_and_tables
+
+    settings = get_settings()
+    if args.drop and settings.env.lower() in {"prod", "production"}:
+        raise SystemExit("Database reset is disabled in production.")
 
     _ensure_models_loaded()
     if args.drop:
@@ -41,7 +45,7 @@ def cmd_init(args: argparse.Namespace) -> None:
             print(f"Database not ready yet while dropping ({exc}); continuing…")
     print("Creating tables…")
     ensure_db_and_tables()
-    print(f"Database ready ({mask_database_uri(get_settings().database_uri)}).")
+    print(f"Database ready ({mask_database_uri(settings.database_uri)}).")
     if getattr(args, "seed", True):
         cmd_seed(args)
 
@@ -166,7 +170,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_init = sub.add_parser(
         "init",
-        help="Create DB tables and seed demo users (drops existing tables by default)",
+        help=(
+            "Create DB tables and seed demo users (drops existing tables by "
+            "default; reset is disabled in production)"
+        ),
     )
     p_init.add_argument(
         "--no-drop",

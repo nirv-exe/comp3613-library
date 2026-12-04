@@ -48,6 +48,24 @@ def test_production_seed_refuses_database_reset(monkeypatch):
     drop_all.assert_not_called()
 
 
+def test_cli_init_refuses_database_reset_in_production(monkeypatch):
+    config = import_module("app.config")
+    database = import_module("app.database")
+    cli = import_module("app.cli")
+    drop_all = Mock()
+    monkeypatch.setattr(
+        config,
+        "get_settings",
+        lambda: SimpleNamespace(env="production"),
+    )
+    monkeypatch.setattr(database, "drop_all", drop_all)
+
+    with pytest.raises(SystemExit, match="Database reset is disabled in production"):
+        cli.cmd_init(SimpleNamespace(drop=True, seed=True))
+
+    drop_all.assert_not_called()
+
+
 def test_cli_init_masks_database_credentials_and_seed_output(
     monkeypatch, capsys
 ):
