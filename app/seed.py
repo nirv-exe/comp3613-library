@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from sqlmodel import Session, select
 
-from app.database import drop_all, ensure_db_and_tables, engine
+from app.config import get_settings
+from app.database import drop_all, engine, ensure_db_and_tables
 from app.models.booking import Booking
 from app.models.room import Room
 from app.models.user import User
@@ -28,6 +29,10 @@ ROOMS = [
 def seed(*, reset: bool = False) -> None:
     import app.models  # noqa: F401
 
+    is_production = get_settings().env.lower() in {"prod", "production"}
+    if reset and is_production:
+        raise RuntimeError("Database reset is disabled in production.")
+
     if reset:
         try:
             drop_all()
@@ -36,6 +41,16 @@ def seed(*, reset: bool = False) -> None:
     ensure_db_and_tables()
 
     with Session(engine) as session:
+        if is_production:
+            existing_rooms = {
+                room.name for room in session.exec(select(Room)).all()
+            }
+            for name, capacity in ROOMS:
+                if name not in existing_rooms:
+                    session.add(Room(name=name, capacity=capacity))
+            session.commit()
+            return
+
         existing = session.exec(select(User)).first()
         if existing and not reset:
             return

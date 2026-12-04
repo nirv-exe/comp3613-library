@@ -24,7 +24,7 @@ def _ensure_models_loaded() -> None:
 
 def cmd_init(args: argparse.Namespace) -> None:
     """Create database tables (drops existing by default) and seed demo users."""
-    from app.config import get_settings
+    from app.config import get_settings, mask_database_uri
     from app.database import drop_all, ensure_db_and_tables
 
     _ensure_models_loaded()
@@ -41,7 +41,7 @@ def cmd_init(args: argparse.Namespace) -> None:
             print(f"Database not ready yet while dropping ({exc}); continuing…")
     print("Creating tables…")
     ensure_db_and_tables()
-    print(f"Database ready ({get_settings().database_uri}).")
+    print(f"Database ready ({mask_database_uri(get_settings().database_uri)}).")
     if getattr(args, "seed", True):
         cmd_seed(args)
 
@@ -52,8 +52,7 @@ def cmd_seed(args: argparse.Namespace) -> None:
 
     _ensure_models_loaded()
     seed(reset=False)
-    print("Seed done - scenario users, rooms, and sample booking.")
-    print("API login: coord@example.com / coord-dev (and other seeded emails)")
+    print("Seed data checked.")
 
 
 def cmd_run(args: argparse.Namespace) -> None:
