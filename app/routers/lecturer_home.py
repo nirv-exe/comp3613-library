@@ -196,8 +196,42 @@ async def lecturer_confirmation_view(
             "booking": booking,
             "room_name": room["name"] if room else "Unknown room",
             "share_url": request.url_for(
-                "lecturer_confirmation_view",
+                "public_confirmation_view",
                 code=booking["confirmation_code"],
             ),
+        },
+    )
+
+
+@router.get(
+    "/confirmations/{code}",
+    response_class=HTMLResponse,
+    name="public_confirmation_view",
+)
+async def public_confirmation_view(code: str, request: Request):
+    result = bookings.get_confirmation(code)
+    if not result.get("ok"):
+        return templates.TemplateResponse(
+            request=request,
+            name="public_confirmation_error.html",
+            context={},
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    booking = result["booking"]
+    rooms = {room["id"]: room for room in bookings.list_rooms()}
+    room = rooms.get(booking["room_id"])
+    return templates.TemplateResponse(
+        request=request,
+        name="public_confirmation.html",
+        context={
+            "booking": {
+                "confirmation_code": booking["confirmation_code"],
+                "course_code": booking["course_code"],
+                "preferred_date": booking["preferred_date"],
+                "start_time": booking["start_time"],
+                "end_time": booking["end_time"],
+            },
+            "room_name": room["name"] if room else "Unknown room",
         },
     )

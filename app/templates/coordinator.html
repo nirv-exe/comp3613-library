@@ -68,8 +68,8 @@
 
         <div class="coordinator-filters">
             <div>
-                <label for="roomFilter">Room</label>
-                <select id="roomFilter" class="form-select">
+                <label class="form-label" for="roomFilter">Room</label>
+                <select id="roomFilter" class="form-select" aria-controls="bookingsTable">
                     <option value="">All rooms</option>
                     {% for room in rooms %}
                     <option value="{{ room['id'] }}">{{ room['name'] }}</option>
@@ -78,13 +78,13 @@
             </div>
 
             <div>
-                <label for="dateFilter">Booking date</label>
-                <input type="date" id="dateFilter" class="form-control">
+                <label class="form-label" for="dateFilter">Booking date</label>
+                <input type="date" id="dateFilter" class="form-control" aria-controls="bookingsTable">
             </div>
 
             <div>
-                <label for="statusFilter">Status</label>
-                <select id="statusFilter" class="form-select">
+                <label class="form-label" for="statusFilter">Status</label>
+                <select id="statusFilter" class="form-select" aria-controls="bookingsTable">
                     <option value="">All statuses</option>
                     <option value="pending">Pending</option>
                     <option value="accepted">Accepted</option>
@@ -96,16 +96,17 @@
 
         <div class="table-responsive coordinator-table-wrap">
             <table class="table app-table coordinator-table" id="bookingsTable">
+                <caption class="visually-hidden">Workshop booking requests and available coordinator actions</caption>
                 <thead>
                     <tr>
-                        <th>ID</th>
-                        <th>Room / Course</th>
-                        <th>Date &amp; time</th>
-                        <th>Headcount</th>
-                        <th>Submitted</th>
-                        <th>Status</th>
-                        <th>Conflict</th>
-                        <th>Actions</th>
+                        <th scope="col">ID</th>
+                        <th scope="col">Room / Course / Resources</th>
+                        <th scope="col">Date &amp; time</th>
+                        <th scope="col">Headcount</th>
+                        <th scope="col">Submitted</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Conflict</th>
+                        <th scope="col">Actions</th>
                     </tr>
                 </thead>
 
@@ -133,6 +134,10 @@
                                     {{ room_info.value['name'] if room_info.value else 'Room ' ~ booking['room_id'] }}
                                 </strong>
                                 <span>{{ booking['course_code'] }}</span>
+                                <details class="coordinator-resources">
+                                    <summary>Workshop resources</summary>
+                                    <p>{{ booking['resources'] or 'No resources specified.' }}</p>
+                                </details>
                             </div>
                         </td>
 
@@ -163,8 +168,8 @@
                             </span>
                         </td>
 
-                        <td class="conflict-cell">
-                            <span class="coordinator-conflict-neutral">Checking...</span>
+                        <td class="conflict-cell" aria-live="polite">
+                            <span class="coordinator-conflict-neutral">Checking for overlapping bookings</span>
                         </td>
 
                         <td class="coordinator-actions-cell">
@@ -235,6 +240,9 @@
                 </tbody>
             </table>
         </div>
+        <p id="coordinator-filter-empty" class="alert alert-info feedback-message mt-3 mb-0" role="status" hidden>
+            No booking requests match the selected filters.
+        </p>
     </section>
 
     <section class="coordinator-panel coordinator-history">
@@ -251,15 +259,15 @@
             <table class="table app-table coordinator-table">
                 <thead>
                     <tr>
-                        <th>Booking</th>
-                        <th>Stage</th>
-                        <th>Decision</th>
-                        <th>Reason</th>
-                        <th>Policy</th>
-                        <th>Status</th>
-                        <th>Override</th>
-                        <th>Justification</th>
-                        <th>Recorded at</th>
+                        <th scope="col">Booking</th>
+                        <th scope="col">Stage</th>
+                        <th scope="col">Decision</th>
+                        <th scope="col">Reason</th>
+                        <th scope="col">Policy</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Override</th>
+                        <th scope="col">Justification</th>
+                        <th scope="col">Recorded at</th>
                     </tr>
                 </thead>
 
@@ -271,7 +279,15 @@
                         <td>{{ decision['decision'] }}</td>
                         <td class="coordinator-reason">{{ decision['reason'] }}</td>
                         <td>{{ decision['policy'] or 'N/A' }}</td>
-                        <td>{{ decision['booking_status'] or 'N/A' }}</td>
+                        <td>
+                            {% if decision['booking_status'] %}
+                            <span class="status-indicator status-indicator--{{ decision['booking_status'] }}">
+                                {{ decision['booking_status']|capitalize }}
+                            </span>
+                            {% else %}
+                            N/A
+                            {% endif %}
+                        </td>
                         <td>
                             {% if decision['override_used'] %}
                             <span class="coordinator-yes">Yes</span>
@@ -306,6 +322,7 @@
     const roomFilter = document.getElementById("roomFilter");
     const dateFilter = document.getElementById("dateFilter");
     const statusFilter = document.getElementById("statusFilter");
+    const filterEmptyState = document.getElementById("coordinator-filter-empty");
 
     const bookingRows = Array.from(
         document.querySelectorAll(".booking-row")
@@ -329,6 +346,9 @@
             row.style.display =
                 matchesRoom && matchesDate && matchesStatus ? "" : "none";
         });
+        filterEmptyState.hidden =
+            bookingRows.length === 0 ||
+            bookingRows.some(row => row.style.display !== "none");
     }
 
     roomFilter.addEventListener("change", applyFilters);

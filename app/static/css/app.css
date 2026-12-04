@@ -922,3 +922,397 @@ a {
     padding: 0.85rem;
   }
 }
+
+/* Shared dashboard refinements */
+.app-main {
+  max-width: 1200px;
+}
+
+.app-topbar {
+  flex-wrap: wrap;
+}
+
+.app-topnav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+}
+
+.app-main h2 {
+  font-family: var(--brand-font-display);
+  font-size: clamp(1.2rem, 2.5vw, 1.45rem);
+  margin: 0 0 0.55rem;
+}
+
+.app-main h3 {
+  color: var(--brand-ink);
+}
+
+.app-main a:focus-visible,
+.app-main button:focus-visible,
+.app-topbar a:focus-visible,
+.app-topnav a:focus-visible,
+.app-main input:focus-visible,
+.app-main select:focus-visible,
+.app-main textarea:focus-visible,
+.app-main summary:focus-visible {
+  outline: 3px solid #805d00;
+  outline-offset: 3px;
+}
+
+.app-skip-link {
+  position: absolute;
+  z-index: 3;
+  left: 1rem;
+  top: -5rem;
+  padding: 0.65rem 0.9rem;
+  background: #fff;
+  color: var(--brand-ink);
+  border: 2px solid var(--brand-accent);
+  border-radius: var(--brand-radius);
+}
+
+.app-skip-link:not(:focus-visible) {
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.app-skip-link:focus-visible {
+  clip: auto;
+  clip-path: none;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  padding: 0.65rem 0.9rem;
+  position: fixed;
+  top: 0.75rem;
+  width: auto;
+  white-space: normal;
+}
+
+.lecturer-dashboard-section + .lecturer-dashboard-section {
+  margin-top: 0;
+  padding-top: 2rem;
+}
+
+.page-heading {
+  margin-bottom: 1.75rem;
+}
+
+.page-heading p:last-child {
+  margin-bottom: 0;
+}
+
+.dashboard-section {
+  margin-top: 1.75rem;
+}
+
+.section-heading {
+  margin-bottom: 1rem;
+}
+
+.section-heading p {
+  margin-bottom: 0;
+}
+
+.room-card,
+.dashboard-card {
+  border-color: var(--brand-rule-paper);
+  border-radius: var(--brand-radius);
+}
+
+.room-card {
+  border-top: 2px solid var(--brand-accent);
+}
+
+.dashboard-form {
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: #fff;
+  border: 1px solid var(--brand-rule-paper);
+  border-radius: var(--brand-radius);
+}
+
+.app-main .form-text {
+  color: #536171;
+}
+
+.app-main .table-responsive {
+  border-radius: var(--brand-radius);
+}
+
+.app-main .app-table {
+  margin-bottom: 0;
+  vertical-align: middle;
+}
+
+.app-main .app-table th,
+.app-main .app-table td {
+  padding: 0.75rem;
+}
+
+.booking-actions {
+  min-width: 11rem;
+}
+
+.booking-actions form,
+.booking-actions a {
+  margin: 0.15rem;
+}
+
+.confirmation-details {
+  margin: 1.5rem 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  background: #fff;
+  border: 1px solid var(--brand-rule-paper);
+  border-radius: var(--brand-radius);
+}
+
+.confirmation-details dt {
+  color: var(--brand-muted);
+  font-size: 0.9rem;
+}
+
+.confirmation-details dd {
+  overflow-wrap: anywhere;
+}
+
+.confirmation-share-link {
+  display: block;
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: 0.75rem;
+  background: #fff;
+  border: 1px solid var(--brand-rule-paper);
+  border-radius: var(--brand-radius);
+  overflow-wrap: anywhere;
+}
+
+.confirmation-share-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.confirmation-back-link {
+  display: inline-flex;
+  margin-top: 1.5rem;
+}
+
+.confirmation-toast {
+  position: fixed;
+  z-index: 1080;
+  left: 50%;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(calc(100vw - 2rem), 32rem);
+  padding: 0.8rem 1rem;
+  color: var(--brand-surface);
+  background: var(--brand-sidebar);
+  border: 1px solid var(--brand-accent);
+  border-radius: var(--brand-radius);
+  box-shadow: 0 0.5rem 1.5rem rgba(11, 28, 44, 0.24);
+  opacity: 0;
+  transform: translate(-50%, 0.75rem);
+  visibility: hidden;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    visibility 0s linear 0.2s;
+}
+
+.confirmation-toast[hidden] {
+  display: none;
+}
+
+.confirmation-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.confirmation-toast--error {
+  border-color: #e6a49b;
+}
+
+.confirmation-toast-icon {
+  display: grid;
+  flex: 0 0 1.5rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  color: var(--brand-accent);
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-weight: 800;
+}
+
+.confirmation-toast--error .confirmation-toast-icon {
+  color: #ffb6ad;
+}
+
+.confirmation-toast-message {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.confirmation-toast-dismiss {
+  flex: 0 0 auto;
+  padding: 0.15rem 0.45rem;
+  color: var(--brand-surface);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--brand-radius);
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.confirmation-toast-dismiss:hover,
+.confirmation-toast-dismiss:focus-visible {
+  color: var(--brand-accent);
+  border-color: var(--brand-accent);
+}
+
+.coordinator-resources {
+  margin-top: 0.4rem;
+  color: var(--brand-muted);
+  font-size: 0.8rem;
+}
+
+.coordinator-resources summary {
+  color: var(--brand-accent-2);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.coordinator-resources p {
+  min-width: 180px;
+  max-width: 260px;
+  margin: 0.4rem 0 0;
+  color: var(--brand-ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.room-config-card {
+  border-color: var(--brand-rule-paper);
+}
+
+.room-config-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.room-config-heading h3 {
+  margin-bottom: 0.3rem;
+}
+
+.capacity-mode {
+  color: var(--brand-muted);
+  font-size: 0.85rem;
+}
+
+.room-capacity-summary {
+  flex: 0 0 auto;
+  padding: 0.5rem 0.75rem;
+  background: var(--brand-surface);
+  border-radius: var(--brand-radius);
+  text-align: center;
+}
+
+.room-capacity-summary strong {
+  color: var(--brand-ink);
+  font-size: 1.25rem;
+}
+
+.public-confirmation-shell {
+  min-height: 100vh;
+}
+
+.public-confirmation-main {
+  width: min(100%, 880px);
+}
+
+.public-confirmation-card {
+  padding: clamp(1rem, 4vw, 2rem);
+  background: #fff;
+  border: 1px solid var(--brand-rule-paper);
+  border-top: 3px solid var(--brand-accent);
+  border-radius: var(--brand-radius);
+  box-shadow: 0 4px 18px rgba(19, 32, 51, 0.05);
+}
+
+@media (max-width: 680px) {
+  .app-topbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .app-topnav {
+    width: 100%;
+    gap: 0.25rem 0.85rem;
+  }
+
+  .app-topnav .app-user {
+    width: 100%;
+    padding: 0.35rem 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--brand-rule);
+    overflow-wrap: anywhere;
+  }
+
+  .app-main {
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+
+  .dashboard-form {
+    padding: 1rem;
+  }
+
+  .room-config-heading {
+    flex-direction: column;
+  }
+
+  .room-capacity-summary {
+    text-align: left;
+  }
+
+  .confirmation-share-controls {
+    align-items: stretch;
+  }
+
+  .confirmation-share-controls .btn {
+    flex: 0 0 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .confirmation-toast {
+    transition: none;
+    transform: translate(-50%, 0);
+  }
+}

@@ -6,25 +6,28 @@
     <a class="brand-wordmark" href="{{ url_for('index_view') }}">StackRoom</a>
     <nav class="app-topnav" aria-label="App">
       {% if user.role == "lecturer" %}
-      <a class="{{ 'is-active' if request.url.path.startswith('/lecturer') }}" href="{{ url_for('lecturer_home_view') }}">Lecturer dashboard</a>
+      <a class="{{ 'is-active' if request.url.path.startswith('/lecturer') }}" {% if request.url.path.startswith('/lecturer') %}aria-current="page"{% endif %} href="{{ url_for('lecturer_home_view') }}">Lecturer dashboard</a>
       {% elif user.role == "coordinator" %}
-      <a class="{{ 'is-active' if request.url.path.startswith('/coordinator') }}" href="{{ url_for('coordinator_home_view') }}">Coordinator dashboard</a>
+      <a class="{{ 'is-active' if request.url.path.startswith('/coordinator') }}" {% if request.url.path.startswith('/coordinator') %}aria-current="page"{% endif %} href="{{ url_for('coordinator_home_view') }}">Coordinator dashboard</a>
       {% elif user.role == "admin" %}
-      <a class="{{ 'is-active' if request.url.path.startswith('/admin') }}" href="{{ url_for('admin_home_view') }}">Admin dashboard</a>
-      <a class="{{ 'is-active' if request.url.path.startswith('/coordinator') }}" href="{{ url_for('coordinator_home_view') }}">Coordinator dashboard</a>
+      <a class="{{ 'is-active' if request.url.path.startswith('/admin') }}" {% if request.url.path.startswith('/admin') %}aria-current="page"{% endif %} href="{{ url_for('admin_home_view') }}">Admin dashboard</a>
+      <a class="{{ 'is-active' if request.url.path.startswith('/coordinator') }}" {% if request.url.path.startswith('/coordinator') %}aria-current="page"{% endif %} href="{{ url_for('coordinator_home_view') }}">Coordinator dashboard</a>
       {% else %}
-      <a class="{{ 'is-active' if request.url.path.startswith('/app') }}" href="{{ url_for('user_home_view') }}">Home</a>
+      <a class="{{ 'is-active' if request.url.path.startswith('/app') }}" {% if request.url.path.startswith('/app') %}aria-current="page"{% endif %} href="{{ url_for('user_home_view') }}">Home</a>
       {% endif %}
       <a href="/docs">API docs</a>
       <a href="{{ url_for('logout') }}">Sign out</a>
-      <span class="app-user">{{ user.username }}</span>
+      <span class="app-user" aria-label="Signed in as {{ user.username }}">{{ user.username }}</span>
     </nav>
   </header>
   <main class="app-main">
+    <a class="app-skip-link" href="#main-content">Skip to main content</a>
     {% for message in get_flashed_messages(request) %}
     <div class="alert alert-{{ message.type }} feedback-message" role="alert">{{ message.message }}</div>
     {% endfor %}
-    {% block subpage_content %}{% endblock %}
+    <div id="main-content" tabindex="-1">
+      {% block subpage_content %}{% endblock %}
+    </div>
   </main>
 </div>
 {% block subpage_scripts %}{% endblock %}

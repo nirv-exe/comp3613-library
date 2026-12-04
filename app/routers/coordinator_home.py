@@ -115,7 +115,10 @@ async def override_booking_action(
 
     if result["ok"]:
         verdict = result.get("verdict", {})
-        message = f"Booking #{booking_id} approved using coordinator override."
+        if verdict.get("override_used") is True:
+            message = f"Booking #{booking_id} approved using coordinator override."
+        else:
+            message = f"Booking #{booking_id} approved; no override was used."
 
         if verdict.get("reason"):
             message += f" {verdict['reason']}"

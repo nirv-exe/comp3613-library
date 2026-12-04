@@ -3,16 +3,14 @@
 
 {% block subpage_content %}
 
-<h1>Administrator dashboard</h1>
+<header class="page-heading">
+  <h1>Administrator dashboard</h1>
+  <p>Manage workshop room details and capacity. Booking decisions remain in the coordinator dashboard.</p>
+</header>
 
-<p>
-  Manage library workshop rooms, configure room capacities
-  and access booking management.
-</p>
-
-<section class="card mb-4">
+<section class="card dashboard-card mb-4" aria-labelledby="management-heading">
   <div class="card-body">
-    <h2 class="h4">Booking management</h2>
+    <h2 class="h4" id="management-heading">Booking management</h2>
 
     <p>
       Access the coordinator dashboard to review and manage
@@ -26,34 +24,24 @@
   </div>
 </section>
 
-<h2>Room configurations</h2>
-
-<p>
-  The default room capacity is 30 students.
-  Administrators can configure a custom capacity for each room.
-</p>
+<section class="dashboard-section" aria-labelledby="rooms-heading">
+  <div class="section-heading">
+    <h2 id="rooms-heading">Room configurations</h2>
+    <p>The default room capacity is 30 students. Set a custom capacity for rooms as needed.</p>
+  </div>
 
 {% for room in rooms %}
 
-<section class="card mb-3">
+<section class="card dashboard-card room-config-card mb-3" aria-labelledby="room-heading-{{ room.id }}">
   <div class="card-body">
 
-    <h3 class="h5">{{ room.name }}</h3>
-
-    <p>
-      <strong>Effective capacity:</strong>
-      {{ room.effective_capacity }} students
-    </p>
-
-    <p>
-      <strong>Capacity configuration:</strong>
-
-      {% if room.capacity is none %}
-        Default capacity
-      {% else %}
-        Custom capacity
-      {% endif %}
-    </p>
+    <div class="room-config-heading">
+      <div>
+        <h3 class="h5" id="room-heading-{{ room.id }}">{{ room.name }}</h3>
+        <span class="capacity-mode">{% if room.capacity is none %}Default capacity{% else %}Custom capacity{% endif %}</span>
+      </div>
+      <p class="room-capacity-summary">Effective capacity: {{ room.effective_capacity }} students</p>
+    </div>
 
     <form method="post"
           action="{{ url_for('update_room_action', room_id=room.id) }}">
@@ -86,6 +74,7 @@
                min="1"
                step="1"
                required>
+        <div class="form-text">Enter a whole number greater than zero.</div>
       </div>
 
       <button type="submit" class="btn btn-primary">
@@ -111,8 +100,9 @@
 
 {% else %}
 
-<p>No rooms are currently configured.</p>
+<p class="alert alert-info feedback-message" role="status">No rooms are currently configured.</p>
 
 {% endfor %}
+</section>
 
 {% endblock %}
