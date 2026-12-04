@@ -167,9 +167,20 @@
             <a class="btn btn-sm btn-outline-primary" href="{{ booking.confirmation_url }}">View confirmation</a>
             {% endif %}
             {% if booking.can_cancel %}
-            <form method="post" action="{{ url_for('lecturer_booking_cancel', booking_id=booking.id) }}" class="d-inline" onsubmit="return confirm('Cancel this booking?');">
+            <form method="post" action="{{ url_for('lecturer_booking_cancel', booking_id=booking.id) }}" class="d-inline"
+              onsubmit="if (this.dataset.modalConfirmed === 'true') { this.dataset.modalConfirmed = 'false'; return true; } return confirm('Are you sure you want to cancel this workshop booking?');">
               {% include "csrf_field.html" %}
-              <button class="btn btn-sm btn-outline-danger" type="submit">Cancel</button>
+              <button class="btn btn-sm btn-outline-danger" type="submit"
+                data-cancel-modal-trigger
+                data-course-code="{{ booking.course_code }}"
+                data-room-name="{{ booking.room_name }}"
+                data-booking-date="{{ booking.preferred_date }}"
+                data-start-time="{{ booking.start_time }}"
+                data-end-time="{{ booking.end_time }}"
+                data-headcount="{{ booking.headcount }}"
+                data-booking-status="{{ booking.status }}">
+                Cancel
+              </button>
             </form>
             {% endif %}
           </td>

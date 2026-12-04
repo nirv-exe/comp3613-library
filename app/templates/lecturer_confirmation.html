@@ -42,25 +42,12 @@
   </div>
 </section>
 
-<div class="confirmation-toast" id="confirmation-toast" hidden role="status"
-     aria-live="polite" aria-atomic="true">
-  <span class="confirmation-toast-icon" id="confirmation-toast-icon" aria-hidden="true"></span>
-  <span class="confirmation-toast-message" id="confirmation-toast-message"></span>
-  <button class="confirmation-toast-dismiss" id="confirmation-toast-dismiss" type="button"
-          aria-label="Dismiss notification">×</button>
-</div>
-
 <a class="btn btn-outline-secondary confirmation-back-link" href="{{ url_for('lecturer_home_view') }}">Back to my bookings</a>
 {% endblock %}
 
 {% block subpage_scripts %}
 <script>
   const copyConfirmationButton = document.getElementById("copy-confirmation-link");
-  const confirmationToast = document.getElementById("confirmation-toast");
-  const confirmationToastIcon = document.getElementById("confirmation-toast-icon");
-  const confirmationToastMessage = document.getElementById("confirmation-toast-message");
-  const confirmationToastDismiss = document.getElementById("confirmation-toast-dismiss");
-  let confirmationToastTimeout;
 
   function copyUsingFallback(text) {
     const textArea = document.createElement("textarea");
@@ -76,32 +63,6 @@
       textArea.remove();
     }
   }
-
-  function showConfirmationToast(message, success) {
-    window.clearTimeout(confirmationToastTimeout);
-    confirmationToast.hidden = false;
-    confirmationToast.classList.remove("is-visible");
-    confirmationToast.classList.toggle("confirmation-toast--error", !success);
-    confirmationToast.setAttribute("role", success ? "status" : "alert");
-    confirmationToast.setAttribute("aria-live", success ? "polite" : "assertive");
-    confirmationToastIcon.textContent = success ? "✓" : "!";
-    confirmationToastMessage.textContent = message;
-
-    window.requestAnimationFrame(() => {
-      confirmationToast.classList.add("is-visible");
-    });
-    confirmationToastTimeout = window.setTimeout(hideConfirmationToast, 3000);
-  }
-
-  function hideConfirmationToast() {
-    window.clearTimeout(confirmationToastTimeout);
-    confirmationToast.classList.remove("is-visible");
-    if (confirmationToast.contains(document.activeElement)) {
-      copyConfirmationButton.focus();
-    }
-  }
-
-  confirmationToastDismiss.addEventListener("click", hideConfirmationToast);
 
   copyConfirmationButton.addEventListener("click", async () => {
     const publicUrl = copyConfirmationButton.dataset.copyUrl;
@@ -124,11 +85,11 @@
       }
     }
 
-    showConfirmationToast(
+    window.showConfirmationToast(
       copied
         ? "Confirmation link copied."
         : "Unable to copy link. Please copy it manually.",
-      copied,
+      copied ? "success" : "error",
     );
   });
 </script>

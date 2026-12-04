@@ -534,10 +534,14 @@ a {
 }
 
 .status-indicator--rejected,
-.status-indicator--cancelled,
 .status-indicator--danger {
   background: #f8d7da;
   color: #842029;
+}
+
+.status-indicator--cancelled {
+  background: #e2e5e8;
+  color: #303840;
 }
 
 .feedback-message {
@@ -595,7 +599,7 @@ a {
 
 .coordinator-stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 1rem;
   margin-bottom: 1.75rem;
 }
@@ -603,6 +607,10 @@ a {
 .coordinator-stat {
   position: relative;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 150px;
   padding: 1.25rem 1.4rem;
   background: #fff;
   border: 1px solid var(--brand-rule-paper);
@@ -623,6 +631,10 @@ a {
   border-top-color: #b84b50;
 }
 
+.coordinator-stat--cancelled {
+  border-top-color: #7d8791;
+}
+
 .coordinator-stat-label,
 .coordinator-stat-note {
   display: block;
@@ -640,6 +652,7 @@ a {
 
 .coordinator-stat-note {
   font-size: 0.76rem;
+  margin-top: auto;
 }
 
 .coordinator-panel {
@@ -684,6 +697,10 @@ a {
   font-weight: 700;
 }
 
+#coordinator-record-count {
+  white-space: nowrap;
+}
+
 .coordinator-filters {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -712,6 +729,8 @@ a {
 
 .coordinator-table-wrap {
   width: 100%;
+  height: auto;
+  max-height: none;
   overflow-x: auto;
   border: 1px solid var(--brand-rule-paper);
   border-radius: 0.4rem;
@@ -775,21 +794,38 @@ a {
 }
 
 .coordinator-submitted {
-  min-width: 125px;
+  min-width: 175px;
   color: var(--brand-muted);
   font-size: 0.76rem !important;
 }
 
-.coordinator-actions-cell {
-  min-width: 145px;
+.coordinator-timestamp {
+  display: inline-block;
+  min-width: 10rem;
 }
 
-.coordinator-actions-cell form {
-  margin-bottom: 0.4rem;
+.coordinator-actions-cell {
+  min-width: 155px;
+}
+
+.coordinator-actions {
+  display: flex;
+  min-width: 135px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.45rem;
+}
+
+.coordinator-actions form {
+  margin: 0;
 }
 
 .coordinator-action-btn {
-  min-width: 88px;
+  width: 6.5rem;
+}
+
+.coordinator-override-form .coordinator-action-btn {
+  width: 100%;
 }
 
 .coordinator-override {
@@ -801,6 +837,13 @@ a {
   color: #8a6413;
   font-weight: 700;
   cursor: pointer;
+}
+
+.coordinator-override-note {
+  margin: 0.45rem 0 0;
+  color: var(--brand-muted);
+  font-size: 0.76rem;
+  line-height: 1.45;
 }
 
 .coordinator-override-form {
@@ -849,6 +892,10 @@ a {
   line-height: 1.5;
 }
 
+.coordinator-justification {
+  overflow-wrap: anywhere;
+}
+
 .coordinator-yes {
   color: #26724e;
   font-weight: 800;
@@ -887,7 +934,7 @@ a {
 
 @media (max-width: 900px) {
   .coordinator-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .coordinator-header {
@@ -902,6 +949,7 @@ a {
   }
 
   .coordinator-stat {
+    min-height: 140px;
     padding: 1rem;
   }
 
@@ -921,6 +969,11 @@ a {
   .coordinator-panel {
     padding: 0.85rem;
   }
+
+  #coordinator-record-count {
+    white-space: normal;
+  }
+
 }
 
 /* Shared dashboard refinements */
@@ -1044,6 +1097,9 @@ a {
 
 .app-main .table-responsive {
   border-radius: var(--brand-radius);
+  height: auto;
+  max-height: none;
+  overflow-y: clip;
 }
 
 .app-main .app-table {
@@ -1163,7 +1219,18 @@ a {
 .confirmation-toast-message {
   flex: 1 1 auto;
   min-width: 0;
+  max-height: min(60vh, 24rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   overflow-wrap: anywhere;
+}
+
+.confirmation-toast--warning {
+  border-color: #d39b24;
+}
+
+.confirmation-toast--warning .confirmation-toast-icon {
+  color: #f0c14b;
 }
 
 .confirmation-toast-dismiss {
@@ -1181,6 +1248,71 @@ a {
 .confirmation-toast-dismiss:focus-visible {
   color: var(--brand-accent);
   border-color: var(--brand-accent);
+}
+
+.app-cancel-modal .modal-content {
+  color: var(--brand-ink);
+  background: #fff;
+  border: 1px solid var(--brand-rule-paper);
+  border-top: 3px solid var(--brand-accent);
+  border-radius: 0.45rem;
+}
+
+.app-cancel-modal .modal-header {
+  border-bottom-color: var(--brand-rule-paper);
+}
+
+.app-cancel-modal .modal-title {
+  color: var(--brand-ink);
+  font-family: var(--brand-font-display);
+}
+
+.app-cancel-modal .modal-body > p {
+  line-height: 1.55;
+}
+
+.app-cancel-booking-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0;
+  padding: 1rem;
+  background: #f4f6f8;
+  border-radius: var(--brand-radius);
+}
+
+@media (max-width: 600px) {
+  .app-cancel-booking-details {
+    grid-template-columns: 1fr;
+  }
+}
+
+.app-cancel-booking-details > div {
+  min-width: 0;
+}
+
+.app-cancel-booking-details dt {
+  color: var(--brand-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.app-cancel-booking-details dd {
+  margin: 0.15rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.app-cancel-confirm {
+  color: #fff;
+  background: #b84b50;
+  border-color: #b84b50;
+}
+
+.app-cancel-confirm:hover,
+.app-cancel-confirm:focus-visible {
+  color: #fff;
+  background: #963b40;
+  border-color: #963b40;
 }
 
 .coordinator-resources {
