@@ -239,6 +239,13 @@ async def config_reinit_db_action(
     if gate is not None:
         return gate
 
+    if get_settings().env.lower() in {"prod", "production"}:
+        flash(request, "Database reinitialization is disabled in production", "danger")
+        return RedirectResponse(
+            url=request.url_for("config_panel_view"),
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
     try:
         if drop:
             drop_all()
@@ -266,6 +273,12 @@ async def config_seed_action(request: Request, csrf: CsrfTokenDep):
     gate = _require_panel(request)
     if gate is not None:
         return gate
+    if get_settings().env.lower() in {"prod", "production"}:
+        flash(request, "Demo user seeding is disabled in production", "danger")
+        return RedirectResponse(
+            url=request.url_for("config_panel_view"),
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
     try:
         ensure_db_and_tables()
         created, skipped = _seed_demo_users()
@@ -375,6 +388,9 @@ async def config_clear_cache_action(request: Request, csrf: CsrfTokenDep):
 
 
 def _seed_demo_users() -> tuple[int, int]:
+    if get_settings().env.lower() in {"prod", "production"}:
+        raise RuntimeError("Demo user seeding is disabled in production.")
+
     from app.database import get_cli_session
     from app.repositories.user import UserRepository
     from app.schemas.user import AdminCreate, RegularUserCreate

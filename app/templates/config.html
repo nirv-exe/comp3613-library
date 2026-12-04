@@ -144,10 +144,12 @@
                 {% include "csrf_field.html" %}
                 <button class="btn btn-outline-info btn-sm" type="submit">Ping DB</button>
             </form>
+            {% if not status.is_production %}
             <form method="post" action="{{ url_for('config_seed_action') }}">
                 {% include "csrf_field.html" %}
                 <button class="btn btn-outline-success btn-sm" type="submit">Seed demo users</button>
             </form>
+            {% endif %}
             <form method="post" action="{{ url_for('config_dispose_pool_action') }}">
                 {% include "csrf_field.html" %}
                 <button class="btn btn-outline-secondary btn-sm" type="submit">Dispose DB pool</button>
@@ -156,16 +158,19 @@
                 {% include "csrf_field.html" %}
                 <button class="btn btn-outline-secondary btn-sm" type="submit">Clear settings cache</button>
             </form>
+            {% if not status.is_production %}
             <form method="post" action="{{ url_for('config_toggle_env_action') }}">
                 {% include "csrf_field.html" %}
                 <button class="btn btn-outline-warning btn-sm" type="submit">
                     Toggle ENV → {% if status.is_production %}development{% else %}production{% endif %}
                 </button>
             </form>
+            {% endif %}
         </div>
 
         <hr class="border-secondary my-3">
 
+        {% if not status.is_production %}
         <form method="post" action="{{ url_for('config_set_env_action') }}" class="row g-2 align-items-end mb-3">
             {% include "csrf_field.html" %}
             <div class="col-sm-6">
@@ -193,6 +198,9 @@
             </div>
             <button class="btn btn-danger btn-sm" type="submit">Reinitialize DB</button>
         </form>
+        {% else %}
+        <p class="cfg-muted small">Demo seeding, environment changes, and database reinitialization are disabled in production.</p>
+        {% endif %}
 
         <form method="post" action="{{ url_for('config_restart_action') }}"
               onsubmit="return confirm('Exit this process so the host restarts it?');">

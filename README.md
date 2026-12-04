@@ -18,14 +18,12 @@ python manage.py run
 
 Open http://127.0.0.1:5000 — SSR auth shell; scenario JSON under `/api` and OpenAPI at `/docs`.
 
-## Seeded API accounts
+## Development seed data
 
-| Email | Password | Role |
-| --- | --- | --- |
-| `coord@example.com` | `coord-dev` | coordinator |
-| `admin@example.com` | `admin-dev` | admin |
-| `lecturer1@example.com` | `lect-dev` | lecturer |
-| `lecturer2@example.com` | `lect-dev` | lecturer |
+The local development seed creates demo users, rooms, and a sample booking.
+These demo users are not created in production and must never be used as
+production accounts. Public registration creates regular users only; it does
+not grant administrator or coordinator roles.
 
 JSON login: `POST /api/auth/login` with `{"email","password"}`. The response includes a bearer access token; send it as `Authorization: Bearer <access_token>` when creating, cancelling, or overriding bookings. The API derives the caller's identity from the signed token, not from a user ID supplied by the client.
 

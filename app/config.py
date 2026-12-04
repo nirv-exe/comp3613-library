@@ -1,6 +1,6 @@
-from functools import lru_cache
 import os
 import re
+from functools import lru_cache
 from pathlib import Path
 
 from pydantic import field_validator
@@ -51,6 +51,12 @@ def set_runtime_env(mode: str) -> str:
         value = "development"
     else:
         raise ValueError("ENV must be production or development")
+
+    if (
+        get_settings().env.lower() in {"prod", "production"}
+        and value == "development"
+    ):
+        raise ValueError("A production deployment cannot switch to development mode.")
 
     os.environ["ENV"] = value
     clear_settings_cache()
