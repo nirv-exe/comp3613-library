@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Confirmation unavailable · StackRoom{% endblock %}
+
+{% block content %}
+<div class="app-shell public-confirmation-shell">
+  <header class="app-topbar">
+    <a class="brand-wordmark" href="{{ url_for('index_view') }}">StackRoom</a>
+  </header>
+  <main class="app-main public-confirmation-main">
+    <article class="public-confirmation-card">
+      <header class="page-heading">
+        <h1>Confirmation unavailable</h1>
+        <p class="alert alert-warning feedback-message" role="alert">
+          This confirmation link is invalid or the workshop booking is no longer accepted.
+        </p>
+      </header>
+      <a class="btn btn-primary" href="{{ url_for('index_view') }}">Return to homepage</a>
+    </article>
+  </main>
+</div>
+{% endblock %}

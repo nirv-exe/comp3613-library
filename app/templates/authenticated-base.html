@@ -6,26 +6,391 @@
     <a class="brand-wordmark" href="{{ url_for('index_view') }}">StackRoom</a>
     <nav class="app-topnav" aria-label="App">
       {% if user.role == "lecturer" %}
-      <a class="{{ 'is-active' if request.url.path.startswith('/lecturer') }}" href="{{ url_for('lecturer_home_view') }}">Lecturer dashboard</a>
+      <a class="{{ 'is-active' if request.url.path.startswith('/lecturer') }}" {% if request.url.path.startswith('/lecturer') %}aria-current="page"{% endif %} href="{{ url_for('lecturer_home_view') }}">Lecturer dashboard</a>
       {% elif user.role == "coordinator" %}
-      <a class="{{ 'is-active' if request.url.path.startswith('/coordinator') }}" href="{{ url_for('coordinator_home_view') }}">Coordinator dashboard</a>
+      <a class="{{ 'is-active' if request.url.path.startswith('/coordinator') }}" {% if request.url.path.startswith('/coordinator') %}aria-current="page"{% endif %} href="{{ url_for('coordinator_home_view') }}">Coordinator dashboard</a>
       {% elif user.role == "admin" %}
-      <a class="{{ 'is-active' if request.url.path.startswith('/admin') }}" href="{{ url_for('admin_home_view') }}">Admin dashboard</a>
-      <a class="{{ 'is-active' if request.url.path.startswith('/coordinator') }}" href="{{ url_for('coordinator_home_view') }}">Coordinator dashboard</a>
+      <a class="{{ 'is-active' if request.url.path.startswith('/admin') }}" {% if request.url.path.startswith('/admin') %}aria-current="page"{% endif %} href="{{ url_for('admin_home_view') }}">Admin dashboard</a>
+      <a class="{{ 'is-active' if request.url.path.startswith('/coordinator') }}" {% if request.url.path.startswith('/coordinator') %}aria-current="page"{% endif %} href="{{ url_for('coordinator_home_view') }}">Coordinator dashboard</a>
       {% else %}
-      <a class="{{ 'is-active' if request.url.path.startswith('/app') }}" href="{{ url_for('user_home_view') }}">Home</a>
+      <a class="{{ 'is-active' if request.url.path.startswith('/app') }}" {% if request.url.path.startswith('/app') %}aria-current="page"{% endif %} href="{{ url_for('user_home_view') }}">Home</a>
       {% endif %}
       <a href="/docs">API docs</a>
       <a href="{{ url_for('logout') }}">Sign out</a>
-      <span class="app-user">{{ user.username }}</span>
+      <span class="app-user" aria-label="Signed in as {{ user.username }}">{{ user.username }}</span>
     </nav>
   </header>
   <main class="app-main">
+    <a class="app-skip-link" href="#main-content">Skip to main content</a>
     {% for message in get_flashed_messages(request) %}
+      {% if message.type in ["success", "danger", "error", "warning"] %}
+        {% set inline_validation = message.type in ["danger", "error"] and message.message in [
+          "A justification is required for an override.",
+          "Capacity must be a positive integer.",
+          "Enter a valid room and a whole-number headcount.",
+          "course code is required",
+          "headcount must be a positive integer",
+          "invalid preferred date",
+          "resources are required",
+          "invalid workshop time range",
+          "room not found",
+          "headcount exceeds room capacity",
+          "name must be a non-empty string",
+          "capacity must be a positive integer or null"
+        ] %}
+        {% if inline_validation %}
+    <div class="alert alert-danger feedback-message" role="alert">{{ message.message }}</div>
+        {% else %}
+    <div class="feedback-message"
+         data-toast-message
+         data-toast-type="{% if message.type in ['danger', 'error'] %}error{% else %}{{ message.type }}{% endif %}"
+         data-toast-persistent="{% if message.type != 'success' or 'displaced and rejected' in message.message|lower %}true{% else %}false{% endif %}"
+         hidden>{{ message.message }}</div>
+    <noscript>
+      <div class="alert alert-{% if message.type in ['danger', 'error'] %}danger{% else %}{{ message.type }}{% endif %} feedback-message"
+           role="{% if message.type == 'success' %}status{% else %}alert{% endif %}">
+        {{ message.message }}
+      </div>
+    </noscript>
+        {% endif %}
+      {% else %}
     <div class="alert alert-{{ message.type }} feedback-message" role="alert">{{ message.message }}</div>
+      {% endif %}
     {% endfor %}
-    {% block subpage_content %}{% endblock %}
+    <div id="main-content" tabindex="-1">
+      {% block subpage_content %}{% endblock %}
+    </div>
   </main>
+  <div class="confirmation-toast" id="confirmation-toast" hidden role="status"
+       aria-live="polite" aria-atomic="true">
+    <span class="confirmation-toast-icon" id="confirmation-toast-icon" aria-hidden="true"></span>
+    <span class="confirmation-toast-message" id="confirmation-toast-message"></span>
+    <button class="confirmation-toast-dismiss" id="confirmation-toast-dismiss" type="button"
+            aria-label="Dismiss notification">×</button>
+  </div>
+  {% block subpage_modals %}{% endblock %}
+  <div class="modal fade app-cancel-modal" id="cancel-booking-modal" tabindex="-1"
+       aria-labelledby="cancel-booking-modal-title" aria-describedby="cancel-booking-modal-message"
+       aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="cancel-booking-modal-title">Cancel booking?</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p id="cancel-booking-modal-message">Are you sure you want to cancel this workshop booking?</p>
+          <dl class="app-cancel-booking-details">
+            <div><dt>Course code</dt><dd id="cancel-booking-course"></dd></div>
+            <div><dt>Room</dt><dd id="cancel-booking-room"></dd></div>
+            <div><dt>Workshop date</dt><dd id="cancel-booking-date"></dd></div>
+            <div><dt>Time</dt><dd id="cancel-booking-time"></dd></div>
+            <div><dt>Student headcount</dt><dd id="cancel-booking-headcount"></dd></div>
+          </dl>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" id="keep-booking-request"
+                  data-bs-dismiss="modal">
+            Keep booking
+          </button>
+          <button type="button" class="btn btn-danger app-cancel-confirm" id="confirm-booking-cancellation">
+            Cancel booking
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
+<script>
+  (() => {
+    const confirmationToast = document.getElementById("confirmation-toast");
+    const confirmationToastIcon = document.getElementById("confirmation-toast-icon");
+    const confirmationToastMessage = document.getElementById("confirmation-toast-message");
+    const confirmationToastDismiss = document.getElementById("confirmation-toast-dismiss");
+    const confirmationToastQueue = [];
+    let activeConfirmationToast = null;
+    let confirmationToastTimeout;
+    let confirmationToastHideTimeout;
+    let confirmationToastReturnFocus;
+    let confirmationToastIsHiding = false;
+
+    function showNextConfirmationToast() {
+      if (confirmationToastQueue.length === 0) {
+        activeConfirmationToast = null;
+        return;
+      }
+
+      activeConfirmationToast = confirmationToastQueue.shift();
+      confirmationToastIsHiding = false;
+      confirmationToastReturnFocus = document.activeElement;
+      confirmationToast.hidden = false;
+      confirmationToast.classList.remove("is-visible");
+      confirmationToast.classList.toggle(
+        "confirmation-toast--error",
+        activeConfirmationToast.type === "error"
+      );
+      confirmationToast.classList.toggle(
+        "confirmation-toast--warning",
+        activeConfirmationToast.type === "warning"
+      );
+      confirmationToast.classList.toggle(
+        "confirmation-toast--persistent",
+        activeConfirmationToast.persistent
+      );
+      confirmationToast.setAttribute(
+        "role",
+        activeConfirmationToast.type === "success" ? "status" : "alert"
+      );
+      confirmationToast.setAttribute(
+        "aria-live",
+        activeConfirmationToast.type === "success" ? "polite" : "assertive"
+      );
+      confirmationToastIcon.textContent =
+        activeConfirmationToast.type === "success"
+          ? "✓"
+          : activeConfirmationToast.type === "error"
+            ? "×"
+            : "!";
+      confirmationToastMessage.textContent = activeConfirmationToast.message;
+
+      window.requestAnimationFrame(() => {
+        confirmationToast.classList.add("is-visible");
+      });
+      if (!activeConfirmationToast.persistent) {
+        confirmationToastTimeout = window.setTimeout(hideConfirmationToast, 3000);
+      }
+    }
+
+    function hideConfirmationToast() {
+      if (!activeConfirmationToast || confirmationToastIsHiding) {
+        return;
+      }
+
+      confirmationToastIsHiding = true;
+      window.clearTimeout(confirmationToastTimeout);
+      confirmationToast.classList.remove("is-visible");
+
+      if (confirmationToast.contains(document.activeElement)
+          && confirmationToastReturnFocus
+          && confirmationToastReturnFocus.isConnected) {
+        confirmationToastReturnFocus.focus();
+      }
+
+      confirmationToastHideTimeout = window.setTimeout(() => {
+        confirmationToast.hidden = true;
+        activeConfirmationToast = null;
+        showNextConfirmationToast();
+      }, 200);
+    }
+
+    function enqueueConfirmationToast(notification) {
+      if (notification.priority) {
+        const firstSuccessIndex = confirmationToastQueue.findIndex(
+          queuedNotification => !queuedNotification.priority
+        );
+        const insertIndex =
+          firstSuccessIndex === -1 ? confirmationToastQueue.length : firstSuccessIndex;
+        confirmationToastQueue.splice(insertIndex, 0, notification);
+      } else {
+        confirmationToastQueue.push(notification);
+      }
+
+      if (!activeConfirmationToast) {
+        showNextConfirmationToast();
+      }
+    }
+
+    window.showConfirmationToast = (message, type, persistent) => {
+      const notificationType =
+        typeof type === "boolean" ? (type ? "success" : "error") : type;
+      const normalizedType = ["success", "error", "warning"].includes(notificationType)
+        ? notificationType
+        : "success";
+      const keepVisible =
+        Boolean(persistent) || normalizedType !== "success";
+      enqueueConfirmationToast({
+        message,
+        type: normalizedType,
+        persistent: keepVisible,
+        priority: normalizedType !== "success",
+      });
+    };
+
+    confirmationToastDismiss.addEventListener("click", hideConfirmationToast);
+
+    const initialNotifications = Array.from(
+      document.querySelectorAll("[data-toast-message]")
+    ).map(source => ({
+      source,
+      type: source.dataset.toastType,
+      persistent: source.dataset.toastPersistent === "true",
+    }));
+    initialNotifications.sort((first, second) => {
+      const firstHasPriority = first.type !== "success";
+      const secondHasPriority = second.type !== "success";
+      return Number(secondHasPriority) - Number(firstHasPriority);
+    });
+    initialNotifications.forEach(notification => {
+      window.showConfirmationToast(
+        notification.source.textContent,
+        notification.type,
+        notification.persistent
+      );
+      notification.source.remove();
+    });
+  })();
+
+  (() => {
+    const modalElement = document.getElementById("cancel-booking-modal");
+    const confirmButton = document.getElementById("confirm-booking-cancellation");
+    const keepButton = document.getElementById("keep-booking-request");
+    const confirmationTriggers = document.querySelectorAll(
+      "[data-cancel-modal-trigger], [data-reject-modal-trigger]"
+    );
+    const modalTitle = document.getElementById("cancel-booking-modal-title");
+    const modalFields = {
+      course: document.getElementById("cancel-booking-course"),
+      room: document.getElementById("cancel-booking-room"),
+      date: document.getElementById("cancel-booking-date"),
+      time: document.getElementById("cancel-booking-time"),
+      headcount: document.getElementById("cancel-booking-headcount"),
+    };
+    const modalMessage = document.getElementById("cancel-booking-modal-message");
+
+    if (confirmationTriggers.length === 0) {
+      return;
+    }
+
+    let modal = null;
+    if (window.bootstrap && window.bootstrap.Modal) {
+      try {
+        modal = window.bootstrap.Modal.getOrCreateInstance(modalElement);
+      } catch (error) {
+        console.error("Could not initialize the confirmation modal; using browser confirmation.", error);
+      }
+    }
+
+    let activeTrigger = null;
+    let activeForm = null;
+
+    function fallbackConfirmationMessage(trigger) {
+      return trigger.hasAttribute("data-reject-modal-trigger")
+        ? "Are you sure you want to reject this booking?"
+        : "Are you sure you want to cancel this workshop booking?";
+    }
+
+    function submitConfirmedForm(form) {
+      if (form.dataset.submissionStarted === "true" || !form.reportValidity()) {
+        return;
+      }
+      form.dataset.modalConfirmed = "true";
+      form.dataset.submissionStarted = "true";
+      if (typeof form.requestSubmit === "function") {
+        form.requestSubmit();
+      } else {
+        form.submit();
+      }
+    }
+
+    confirmationTriggers.forEach(trigger => {
+      trigger.addEventListener("click", event => {
+        const rejecting = trigger.hasAttribute("data-reject-modal-trigger");
+        if (!modal) {
+          if (rejecting) {
+            event.preventDefault();
+            const form = trigger.closest("form");
+            if (form && window.confirm(fallbackConfirmationMessage(trigger))) {
+              submitConfirmedForm(form);
+            }
+          }
+          return;
+        }
+
+        event.preventDefault();
+        activeTrigger = trigger;
+        activeForm = trigger.closest("form");
+        modalTitle.textContent = rejecting ? "Reject booking?" : "Cancel booking?";
+        keepButton.textContent = rejecting ? "Keep request" : "Keep booking";
+        confirmButton.textContent = rejecting ? "Reject booking" : "Cancel booking";
+        modalFields.course.textContent = trigger.dataset.courseCode || "N/A";
+        modalFields.room.textContent = trigger.dataset.roomName || "N/A";
+        modalFields.date.textContent = trigger.dataset.bookingDate || "N/A";
+        modalFields.time.textContent =
+          `${trigger.dataset.startTime || "N/A"}–${trigger.dataset.endTime || "N/A"}`;
+        modalFields.headcount.textContent = trigger.dataset.headcount || "N/A";
+        modalMessage.textContent = rejecting
+          ? "Rejecting this request will mark it as rejected, remove it from pending review, and record the decision in booking history."
+          : trigger.dataset.bookingStatus === "accepted"
+            ? "Cancelling this booking will release the room slot and invalidate its confirmation link."
+            : "Cancelling this pending request will remove it from coordinator review.";
+
+        try {
+          modal.show();
+        } catch (error) {
+          console.error("Could not open the confirmation modal; using browser confirmation.", error);
+          const form = activeForm;
+          activeTrigger = null;
+          activeForm = null;
+          if (form && window.confirm(fallbackConfirmationMessage(trigger))) {
+            submitConfirmedForm(form);
+          }
+        }
+      });
+    });
+
+    confirmButton.addEventListener("click", () => {
+      if (activeForm) {
+        submitConfirmedForm(activeForm);
+      }
+    });
+
+    modalElement.addEventListener("hidden.bs.modal", () => {
+      if (activeTrigger && activeTrigger.isConnected) {
+        activeTrigger.focus();
+      }
+      activeTrigger = null;
+      activeForm = null;
+    });
+  })();
+
+  (() => {
+    const tableContainers = document.querySelectorAll(
+      ".app-main .table-responsive"
+    );
+
+    tableContainers.forEach(container => {
+      const hint = document.createElement("p");
+      hint.className = "table-scroll-hint";
+      hint.textContent = "Scroll horizontally to view more";
+      hint.hidden = true;
+      container.insertAdjacentElement("afterend", hint);
+
+      const updateOverflowHint = () => {
+        hint.hidden = container.scrollWidth <= container.clientWidth + 1;
+      };
+
+      updateOverflowHint();
+      window.addEventListener("resize", updateOverflowHint, { passive: true });
+
+      if ("ResizeObserver" in window) {
+        const resizeObserver = new ResizeObserver(updateOverflowHint);
+        resizeObserver.observe(container);
+        const table = container.querySelector("table");
+        if (table) {
+          resizeObserver.observe(table);
+        }
+      }
+
+      const mutationObserver = new MutationObserver(updateOverflowHint);
+      mutationObserver.observe(container, {
+        attributes: true,
+        attributeFilter: ["class", "style"],
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+    });
+  })();
+</script>
 {% block subpage_scripts %}{% endblock %}
 {% endblock %}
