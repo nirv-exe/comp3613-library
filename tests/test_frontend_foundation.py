@@ -132,6 +132,221 @@ def test_html_login_redirects_to_role_dashboard(frontend_client, role, path):
     assert "httponly" in response.headers["set-cookie"].lower()
 
 
+@pytest.mark.parametrize(
+    ("leading", "trailing"),
+    [
+        (" \t", ""),
+        ("", "\t "),
+        (" \t", "\t "),
+    ],
+)
+@pytest.mark.parametrize(("role", "path"), [(role, route[0]) for role, route in ROLE_ROUTES.items()])
+def test_html_login_trims_username_whitespace_for_role_dashboard(
+    frontend_client,
+    role,
+    path,
+    leading,
+    trailing,
+):
+    token = _csrf_token(frontend_client.get("/login"))
+
+    response = frontend_client.post(
+        "/login",
+        data={
+            "username": f"{leading}{role}{trailing}",
+            "password": "test-password",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"].endswith(path)
+
+
+def test_html_login_preserves_internal_username_whitespace_and_case(
+    frontend_client,
+    test_engine,
+):
+    with Session(test_engine) as session:
+        session.add(
+            User(
+                id=4,
+                username="Lecturer User",
+                email="mixed@example.com",
+                password=encrypt_password("test-password"),
+                role="coordinator",
+            )
+        )
+        session.commit()
+
+    token = _csrf_token(frontend_client.get("/login"))
+    different_case = frontend_client.post(
+        "/login",
+        data={
+            "username": "lecturer user",
+            "password": "test-password",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+
+    assert different_case.status_code == 303
+    assert different_case.headers["location"].endswith("/login")
+
+    matching_case = frontend_client.post(
+        "/login",
+        data={
+            "username": "\tLecturer User ",
+            "password": "test-password",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+
+    assert matching_case.status_code == 303
+    assert matching_case.headers["location"].endswith("/coordinator")
+
+
+def test_html_login_authenticates_existing_username_with_surrounding_whitespace(
+    frontend_client,
+    test_engine,
+):
+    with Session(test_engine) as session:
+        session.add(
+            User(
+                username="  legacy-user  ",
+                email="legacy@example.com",
+                password=encrypt_password("legacy-password"),
+                role="lecturer",
+            )
+        )
+        session.commit()
+
+    token = _csrf_token(frontend_client.get("/login"))
+    response = frontend_client.post(
+        "/login",
+        data={
+            "username": "  legacy-user  ",
+            "password": "legacy-password",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"].endswith("/lecturer")
+
+
+def test_html_login_prefers_exact_username_and_does_not_fallback_after_bad_password(
+    frontend_client,
+    test_engine,
+):
+    with Session(test_engine) as session:
+        session.add_all(
+            [
+                User(
+                    username="account",
+                    email="account@example.com",
+                    password=encrypt_password("unpadded-password"),
+                    role="lecturer",
+                ),
+                User(
+                    username=" account ",
+                    email="padded-account@example.com",
+                    password=encrypt_password("padded-password"),
+                    role="coordinator",
+                ),
+            ]
+        )
+        session.commit()
+
+    token = _csrf_token(frontend_client.get("/login"))
+    wrong_exact_password = frontend_client.post(
+        "/login",
+        data={
+            "username": " account ",
+            "password": "unpadded-password",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert wrong_exact_password.status_code == 303
+    assert wrong_exact_password.headers["location"].endswith("/login")
+
+    exact_account_password = frontend_client.post(
+        "/login",
+        data={
+            "username": " account ",
+            "password": "padded-password",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert exact_account_password.status_code == 303
+    assert exact_account_password.headers["location"].endswith("/coordinator")
+
+
+def test_html_login_preserves_intentional_password_whitespace(frontend_client, test_engine):
+    with Session(test_engine) as session:
+        session.add(
+            User(
+                username="spaced-password",
+                email="spaced-password@example.com",
+                password=encrypt_password("  secret with spaces  "),
+                role="lecturer",
+            )
+        )
+        session.commit()
+
+    token = _csrf_token(frontend_client.get("/login"))
+    altered_password = frontend_client.post(
+        "/login",
+        data={
+            "username": "spaced-password",
+            "password": "secret with spaces",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert altered_password.status_code == 303
+    assert altered_password.headers["location"].endswith("/login")
+
+    exact_password = frontend_client.post(
+        "/login",
+        data={
+            "username": "spaced-password",
+            "password": "  secret with spaces  ",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert exact_password.status_code == 303
+    assert exact_password.headers["location"].endswith("/lecturer")
+
+
+def test_html_login_rejects_whitespace_only_username_and_unmodified_password(
+    frontend_client,
+):
+    token = _csrf_token(frontend_client.get("/login"))
+
+    whitespace_username = frontend_client.post(
+        "/login",
+        data={"username": " \t ", "password": "test-password", "csrf_token": token},
+        follow_redirects=False,
+    )
+    whitespace_password = frontend_client.post(
+        "/login",
+        data={"username": "lecturer", "password": " test-password ", "csrf_token": token},
+        follow_redirects=False,
+    )
+
+    assert whitespace_username.status_code == 303
+    assert whitespace_username.headers["location"].endswith("/login")
+    assert whitespace_password.status_code == 303
+    assert whitespace_password.headers["location"].endswith("/login")
+
+
 def test_html_form_csrf_rejects_missing_and_cross_session_tokens(frontend_client):
     token = _csrf_token(frontend_client.get("/register"))
     other_client = TestClient(app)

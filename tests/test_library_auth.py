@@ -2,11 +2,97 @@ import jwt
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
+from fastapi.testclient import TestClient
+from sqlmodel import Session
 
 from app.config import get_settings
+from app.main import app
+from app.models.user import User
 from app.routers import library as library_router
 from app.services import library_auth
-from app.utilities.security import create_access_token
+from app.utilities.security import create_access_token, encrypt_password
+
+
+def test_api_login_trims_email_for_real_authentication(test_engine, monkeypatch):
+    monkeypatch.setattr(library_auth, "engine", test_engine)
+    with Session(test_engine) as session:
+        user = User(
+            username="api-user",
+            email="alice@example.com",
+            password=encrypt_password(" secret "),
+            role="lecturer",
+        )
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        user_id = user.id
+
+    client = TestClient(app)
+    try:
+        response = client.post(
+            "/api/auth/login",
+            json={"email": " \talice@example.com\t ", "password": " secret "},
+        )
+        invalid_password = client.post(
+            "/api/auth/login",
+            json={"email": "alice@example.com", "password": "secret"},
+        )
+    finally:
+        client.close()
+
+    assert response.status_code == 200
+    assert response.json()["user"]["id"] == user_id
+    assert response.json()["access_token"]
+    assert response.json()["token_type"] == "bearer"
+    assert invalid_password.status_code == 401
+    assert invalid_password.json()["detail"] == "invalid credentials"
+
+
+def test_api_login_preserves_internal_email_whitespace_and_case(monkeypatch):
+    received = {}
+
+    def login(email, password):
+        received.update(email=email, password=password)
+        return None
+
+    monkeypatch.setattr(library_auth, "login", login)
+
+    client = TestClient(app)
+    try:
+        response = client.post(
+            "/api/auth/login",
+            json={
+                "email": " \tAlice  Smith@Example.com\t ",
+                "password": " secret ",
+            },
+        )
+    finally:
+        client.close()
+
+    assert response.status_code == 401
+    assert received == {
+        "email": "Alice  Smith@Example.com",
+        "password": " secret ",
+    }
+
+
+def test_api_login_rejects_whitespace_only_email(monkeypatch):
+    def fail_if_called(email, password):
+        pytest.fail("authentication service must not receive a blank email")
+
+    monkeypatch.setattr(library_auth, "login", fail_if_called)
+
+    client = TestClient(app)
+    try:
+        response = client.post(
+            "/api/auth/login",
+            json={"email": " \t ", "password": "secret"},
+        )
+    finally:
+        client.close()
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "invalid credentials"
 
 
 def test_api_access_token_contains_user_identity():
