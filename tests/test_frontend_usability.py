@@ -562,6 +562,28 @@ def test_coordinator_summary_history_labels_and_timestamps(
     response = coordinator_html_client.get("/coordinator")
 
     assert response.status_code == 200
+    history_table = re.search(
+        r'<table class="table app-table coordinator-table coordinator-decision-history">'
+        r"(.*?)</table>",
+        response.text,
+        re.DOTALL,
+    )
+    assert history_table is not None
+    for column in (
+        "Booking",
+        "Stage",
+        "Evaluation outcome",
+        "Reason",
+        "Policy",
+        "Booking status at decision",
+        "Override",
+        "Justification",
+        "Recorded at",
+    ):
+        assert re.search(
+            rf"<th scope=\"col\">\s*{re.escape(column)}\s*</th>",
+            history_table.group(1),
+        )
     for status_name in ("total", "pending", "accepted", "rejected", "cancelled"):
         assert f"coordinator-stat--{status_name}" in response.text
     cancelled_card = re.search(
@@ -827,6 +849,30 @@ def test_coordinator_layout_styles_are_responsive_and_keep_horizontal_table_scro
     assert "grid-template-columns: 1fr 1fr;" in styles.text
     assert "overflow-x: auto;" in styles.text
     assert "max-height: none;" in styles.text
+    assert ".table-scroll-hint[hidden]" in styles.text
+    assert 'hint.textContent = "Scroll horizontally to view more"' in response.text
+    assert "container.scrollWidth <= container.clientWidth + 1" in response.text
+    assert "new ResizeObserver(updateOverflowHint)" in response.text
+    assert "new MutationObserver(updateOverflowHint)" in response.text
+    history_panel = re.search(
+        r'<section class="coordinator-panel coordinator-history">(.*?)</section>',
+        response.text,
+        re.DOTALL,
+    )
+    assert history_panel is not None
+    assert 'class="table-responsive coordinator-table-wrap"' not in history_panel.group(1)
+    assert 'class="coordinator-empty"' in history_panel.group(1)
+    assert re.search(
+        r"<strong>No booking decisions recorded</strong>\s*"
+        r"<span>Decision records will appear here as bookings are processed.</span>",
+        history_panel.group(1),
+    )
+    assert "white-space: nowrap;" in styles.text
+    assert "overflow-wrap: anywhere;" in styles.text
+    assert ".coordinator-decision-history td:nth-child(4)" in styles.text
+    assert ".coordinator-decision-history .coordinator-policy" in styles.text
+    assert ".coordinator-decision-history td:nth-child(8)" in styles.text
+    assert "No booking decisions recorded" in response.text
     assert ".coordinator-actions {" in styles.text
     assert "gap: 0.45rem;" in styles.text
     assert "overflow-wrap: anywhere;" in styles.text
@@ -841,6 +887,47 @@ def test_coordinator_layout_styles_are_responsive_and_keep_horizontal_table_scro
     assert "Showing ${recordCountLabel(visibleCount)} of" in response.text
     assert "recordCountDisplay.textContent" in response.text
     assert 'id="coordinator-record-count"' in response.text
+
+
+def test_lecturer_booking_table_keeps_date_and_time_readable(
+    lecturer_html_client, monkeypatch
+):
+    booking = {
+        "id": 41,
+        "lecturer_id": 1,
+        "room_id": 2,
+        "course_code": "COMP3613",
+        "preferred_date": "2026-12-05",
+        "start_time": "09:00",
+        "end_time": "10:30",
+        "headcount": 24,
+        "status": "pending",
+        "resources": "Projector",
+    }
+    monkeypatch.setattr(
+        bookings,
+        "list_rooms",
+        lambda: [{"id": 2, "name": "Workshop A", "effective_capacity": 30}],
+    )
+    monkeypatch.setattr(bookings, "list_bookings", lambda **kwargs: [booking])
+
+    response = lecturer_html_client.get("/lecturer")
+    styles = lecturer_html_client.get("/static/css/app.css")
+
+    assert response.status_code == 200
+    assert styles.status_code == 200
+    assert 'class="table app-table lecturer-bookings-table"' in response.text
+    assert '<span class="booking-date">2026-12-05</span>' in response.text
+    assert '<span class="booking-time">09:00–10:30</span>' in response.text
+    assert ".lecturer-bookings-table {" in styles.text
+    assert ".booking-datetime .booking-date" in styles.text
+    mobile_breakpoint = styles.text.rfind("@media (max-width: 600px)")
+    mobile_booking_table = styles.text.index(
+        ".lecturer-bookings-table {", mobile_breakpoint
+    )
+    mobile_booking_rules = styles.text[mobile_booking_table:]
+    assert mobile_breakpoint < mobile_booking_table
+    assert "min-width:" in mobile_booking_rules
 
 
 def test_lecturer_confirmation_still_checks_booking_ownership(

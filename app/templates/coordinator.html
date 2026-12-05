@@ -332,8 +332,9 @@
             </span>
         </div>
 
+        {% if conflict_decisions %}
         <div class="table-responsive coordinator-table-wrap">
-            <table class="table app-table coordinator-table">
+            <table class="table app-table coordinator-table coordinator-decision-history">
                 <thead>
                     <tr>
                         <th scope="col">Booking</th>
@@ -355,7 +356,7 @@
                         <td>{{ decision_stage_label(decision['stage']) }}</td>
                         <td>{{ evaluation_outcome(decision) }}</td>
                         <td class="coordinator-reason">{{ decision_reason_label(decision['reason']) }}</td>
-                        <td>
+                        <td class="coordinator-policy">
                             {% if decision['policy'] == 'earlier-request-wins' %}
                             First Come, First Served (FCFS)
                             {% elif decision['policy'] == 'larger-cohort-override' %}
@@ -390,17 +391,16 @@
                             </time>
                         </td>
                     </tr>
-                    {% else %}
-                    <tr>
-                        <td colspan="9" class="coordinator-empty">
-                            <strong>No booking decisions recorded</strong>
-                            <span>Decision records will appear here as bookings are processed.</span>
-                        </td>
-                    </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+        {% else %}
+        <div class="coordinator-empty">
+            <strong>No booking decisions recorded</strong>
+            <span>Decision records will appear here as bookings are processed.</span>
+        </div>
+        {% endif %}
     </section>
 
 </div>

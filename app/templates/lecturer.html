@@ -142,7 +142,7 @@
   </div>
   {% if my_bookings %}
   <div class="table-responsive">
-    <table class="table app-table">
+    <table class="table app-table lecturer-bookings-table">
       <caption class="visually-hidden">Your workshop booking requests and current statuses</caption>
       <thead>
         <tr>
@@ -159,7 +159,10 @@
         <tr>
           <td>{{ booking.course_code }}</td>
           <td>{{ booking.room_name }}</td>
-          <td>{{ booking.preferred_date }} · {{ booking.start_time }}–{{ booking.end_time }}</td>
+          <td class="booking-datetime">
+            <span class="booking-date">{{ booking.preferred_date }}</span>
+            <span class="booking-time">{{ booking.start_time }}–{{ booking.end_time }}</span>
+          </td>
           <td>{{ booking.headcount }}</td>
           <td><span class="status-indicator status-indicator--{{ booking.status }}">{{ booking.status|title }}</span></td>
           <td class="booking-actions">

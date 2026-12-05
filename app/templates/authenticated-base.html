@@ -352,6 +352,45 @@
       activeForm = null;
     });
   })();
+
+  (() => {
+    const tableContainers = document.querySelectorAll(
+      ".app-main .table-responsive"
+    );
+
+    tableContainers.forEach(container => {
+      const hint = document.createElement("p");
+      hint.className = "table-scroll-hint";
+      hint.textContent = "Scroll horizontally to view more";
+      hint.hidden = true;
+      container.insertAdjacentElement("afterend", hint);
+
+      const updateOverflowHint = () => {
+        hint.hidden = container.scrollWidth <= container.clientWidth + 1;
+      };
+
+      updateOverflowHint();
+      window.addEventListener("resize", updateOverflowHint, { passive: true });
+
+      if ("ResizeObserver" in window) {
+        const resizeObserver = new ResizeObserver(updateOverflowHint);
+        resizeObserver.observe(container);
+        const table = container.querySelector("table");
+        if (table) {
+          resizeObserver.observe(table);
+        }
+      }
+
+      const mutationObserver = new MutationObserver(updateOverflowHint);
+      mutationObserver.observe(container, {
+        attributes: true,
+        attributeFilter: ["class", "style"],
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+    });
+  })();
 </script>
 {% block subpage_scripts %}{% endblock %}
 {% endblock %}
