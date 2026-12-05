@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app.dependencies.auth import get_current_user
 from app.main import app
 from app.routers import templates
-from app.services import bookings
+from app.services import bookings, rooms
 
 
 @pytest.fixture
@@ -42,6 +42,22 @@ def lecturer_html_client():
         app.dependency_overrides.update(previous_overrides)
 
 
+@pytest.fixture
+def admin_html_client():
+    async def current_user():
+        return SimpleNamespace(id=1, username="admin", role="admin")
+
+    previous_overrides = app.dependency_overrides.copy()
+    app.dependency_overrides[get_current_user] = current_user
+    client = TestClient(app)
+    try:
+        yield client
+    finally:
+        client.close()
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
+
+
 def _csrf_token(response):
     match = re.search(r'name="csrf_token" value="([^"]+)"', response.text)
     assert match is not None
@@ -58,6 +74,176 @@ def _stub_coordinator_dashboard(
         "list_conflict_decisions",
         lambda: decisions or [],
     )
+
+
+def test_admin_room_cards_preserve_capacity_modes_forms_and_restore_confirmation(
+    admin_html_client, monkeypatch
+):
+    monkeypatch.setattr(
+        rooms,
+        "list_rooms",
+        lambda: [
+            {
+                "id": 1,
+                "name": "Default room",
+                "capacity": None,
+                "effective_capacity": 30,
+            },
+            {
+                "id": 2,
+                "name": "Custom room",
+                "capacity": 30,
+                "effective_capacity": 30,
+            },
+            {
+                "id": 3,
+                "name": "Large room",
+                "capacity": 45,
+                "effective_capacity": 45,
+            },
+        ],
+    )
+
+    response = admin_html_client.get("/admin")
+
+    assert response.status_code == 200
+    assert response.text.count('class="card dashboard-card room-config-card mb-3"') == 3
+    assert 'href="http://testserver/coordinator"' in response.text
+
+    default_card = re.search(
+        r'<section class="card dashboard-card room-config-card mb-3" '
+        r'aria-labelledby="room-heading-1">(.*?)</section>',
+        response.text,
+        re.DOTALL,
+    )
+    custom_card = re.search(
+        r'<section class="card dashboard-card room-config-card mb-3" '
+        r'aria-labelledby="room-heading-2">(.*?)</section>',
+        response.text,
+        re.DOTALL,
+    )
+    assert default_card is not None
+    assert custom_card is not None
+    assert 'capacity-mode--default' in default_card.group(1)
+    assert "Default capacity" in default_card.group(1)
+    assert 'capacity-mode--custom' in custom_card.group(1)
+    assert "Custom capacity" in custom_card.group(1)
+    assert 'data-effective-capacity="30"' in custom_card.group(1)
+
+    default_restore = re.search(
+        r'<button[^>]*data-restore-capacity-trigger[^>]*>',
+        default_card.group(1),
+    )
+    custom_restore = re.search(
+        r'<button[^>]*data-restore-capacity-trigger[^>]*>',
+        custom_card.group(1),
+    )
+    assert default_restore is not None and "disabled" in default_restore.group(0)
+    assert custom_restore is not None and "disabled" not in custom_restore.group(0)
+
+    update_form = re.search(
+        r'<form id="room-update-form-2"[^>]*>(.*?)</form>',
+        custom_card.group(1),
+        re.DOTALL,
+    )
+    reset_form = re.search(
+        r'<form method="post"\s+action="http://testserver/admin/rooms/2/reset-capacity"'
+        r'[^>]*>(.*?)</form>',
+        custom_card.group(1),
+        re.DOTALL,
+    )
+    assert update_form is not None
+    assert reset_form is not None
+    assert 'action="http://testserver/admin/rooms/2/update"' in custom_card.group(1)
+    assert 'name="csrf_token" value="' in update_form.group(1)
+    assert 'name="name"' in update_form.group(1)
+    assert 'name="capacity"' in update_form.group(1)
+    assert 'name="csrf_token" value="' in reset_form.group(1)
+    assert 'form="room-update-form-2"' in custom_card.group(1)
+
+    assert 'id="restore-capacity-modal"' in response.text
+    main_end = response.text.index("</main>")
+    restore_modal_start = response.text.index('id="restore-capacity-modal"')
+    cancel_modal_start = response.text.index('id="cancel-booking-modal"')
+    assert main_end < restore_modal_start < cancel_modal_start
+    assert "Keep current capacity" in response.text
+    assert "Restore default capacity" in response.text
+    assert 'class="modal-dialog modal-dialog-centered modal-dialog-scrollable"' in response.text
+    assert 'class="btn-close" data-bs-dismiss="modal" aria-label="Close"' in response.text
+    assert re.search(
+        r'<button type="button"\s+class="btn btn-outline-secondary"\s+'
+        r'data-bs-dismiss="modal">',
+        response.text,
+    )
+    assert (
+        '<button type="button" class="btn btn-primary" '
+        'id="confirm-capacity-restoration">'
+    ) in response.text
+    assert 'aria-labelledby="restore-capacity-modal-title"' in response.text
+    assert 'aria-describedby="restore-capacity-modal-message"' in response.text
+    assert 'currentCapacity.textContent = `${activeTrigger.dataset.effectiveCapacity} students`' in response.text
+    assert 'defaultCapacity.textContent = `${activeTrigger.dataset.defaultCapacity} students`' in response.text
+    assert 'form.dataset.submissionStarted === "true"' in response.text
+    assert "requestSubmit(activeTrigger)" in response.text
+    assert 'hidden.bs.modal' in response.text
+    assert 'activeTrigger.focus()' in response.text
+
+
+def test_admin_duplicate_room_name_error_uses_admin_wording_in_shared_toast(
+    admin_html_client, monkeypatch
+):
+    monkeypatch.setattr(rooms, "list_rooms", lambda: [])
+    messages = [
+        {"type": "danger", "message": "room name already exists"},
+        {"type": "danger", "message": "another admin error"},
+    ]
+    monkeypatch.setitem(
+        templates.env.globals,
+        "get_flashed_messages",
+        lambda request: messages,
+    )
+
+    response = admin_html_client.get("/admin")
+
+    assert response.status_code == 200
+    html = " ".join(response.text.split())
+    assert (
+        'data-toast-type="error" data-toast-persistent="true" hidden>'
+        "room name already exists"
+    ) in html
+    assert 'const backendMessage = "room name already exists"' in response.text
+    assert "toastMessage.textContent === backendMessage" in response.text
+    assert 'const displayMessage = "A room with this name already exists."' in response.text
+    assert "new MutationObserver" in response.text
+    assert "toastMessage.textContent = displayMessage" in response.text
+    assert (
+        'data-toast-type="error" data-toast-persistent="true" hidden>'
+        "another admin error"
+    ) in html
+
+
+def test_login_password_toggle_preserves_login_form_and_is_accessible():
+    with TestClient(app) as client:
+        response = client.get("/login")
+
+    assert response.status_code == 200
+    assert re.search(r'<form method="POST" action="[^"]*/login">', response.text)
+    assert 'name="csrf_token" value="' in response.text
+    assert (
+        '<input class="form-control" type="text" id="username" '
+        'name="username" required autofocus>'
+    ) in response.text
+    assert (
+        '<input class="form-control" type="password" id="password" '
+        'name="password" required>'
+    ) in response.text
+    assert 'type="button"' in response.text
+    assert 'aria-label="Show password"' in response.text
+    assert 'aria-label", visible ? "Hide password" : "Show password"' in response.text
+    assert 'aria-controls="password"' in response.text
+    assert 'aria-pressed="false"' in response.text
+    assert 'password.type = visible ? "text" : "password"' in response.text
+    assert 'eyeOff.hidden = !visible' in response.text
 
 
 def test_public_confirmation_shows_only_workshop_details(monkeypatch):

@@ -290,6 +290,51 @@ a {
   outline-offset: 0;
 }
 
+.password-input-wrap {
+  position: relative;
+}
+
+.password-input-wrap .form-control {
+  padding-right: 3rem;
+}
+
+.password-visibility-toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.45rem;
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--brand-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--brand-radius);
+  transform: translateY(-50%);
+}
+
+.password-visibility-toggle:hover,
+.password-visibility-toggle:focus-visible {
+  color: var(--brand-ink);
+}
+
+.password-visibility-toggle:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 1px;
+}
+
+.password-visibility-toggle svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
 .auth-panel .btn {
   border-radius: var(--brand-radius);
 }
@@ -481,14 +526,17 @@ a {
   font-weight: 600;
 }
 
-.app-main .btn-primary {
+.app-main .btn-primary,
+.app-restore-capacity-modal .btn-primary {
   background: var(--brand-accent);
   border-color: var(--brand-accent);
   color: var(--brand-accent-ink);
 }
 
 .app-main .btn-primary:hover,
-.app-main .btn-primary:focus-visible {
+.app-main .btn-primary:focus-visible,
+.app-restore-capacity-modal .btn-primary:hover,
+.app-restore-capacity-modal .btn-primary:focus-visible {
   background: color-mix(in srgb, var(--brand-accent) 88%, #000);
   border-color: color-mix(in srgb, var(--brand-accent) 88%, #000);
   color: var(--brand-accent-ink);
@@ -1338,6 +1386,7 @@ a {
 
 .room-config-card {
   border-color: var(--brand-rule-paper);
+  border-top: 2px solid var(--brand-accent);
 }
 
 .room-config-heading {
@@ -1345,21 +1394,39 @@ a {
   justify-content: space-between;
   align-items: flex-start;
   gap: 1rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 0.85rem;
+}
+
+.room-config-card .card-body {
+  padding: 1rem 1.1rem;
 }
 
 .room-config-heading h3 {
-  margin-bottom: 0.3rem;
+  margin-bottom: 0.25rem;
 }
 
 .capacity-mode {
-  color: var(--brand-muted);
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--brand-accent) 48%, transparent);
+  border-radius: 999px;
   font-size: 0.85rem;
+}
+
+.capacity-mode--default {
+  color: var(--brand-accent-2);
+  background: color-mix(in srgb, var(--brand-accent-2) 8%, white);
+}
+
+.capacity-mode--custom {
+  color: var(--brand-accent-ink);
+  background: color-mix(in srgb, var(--brand-accent) 14%, white);
 }
 
 .room-capacity-summary {
   flex: 0 0 auto;
-  padding: 0.5rem 0.75rem;
+  margin: 0 !important;
+  padding: 0.4rem 0.7rem;
   background: var(--brand-surface);
   border-radius: var(--brand-radius);
   text-align: center;
@@ -1367,7 +1434,68 @@ a {
 
 .room-capacity-summary strong {
   color: var(--brand-ink);
-  font-size: 1.25rem;
+  font-size: 1.1rem;
+}
+
+.room-config-fields {
+  min-width: 0;
+}
+
+.room-config-fields form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.room-config-field {
+  min-width: 0;
+}
+
+.room-config-field .form-label {
+  margin-bottom: 0.35rem;
+}
+
+.room-config-field .form-text {
+  margin-top: 0.25rem;
+  font-size: 0.78rem;
+}
+
+.room-config-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.85rem;
+}
+
+.room-config-actions > .btn,
+.room-config-reset-form .btn {
+  min-width: 10.5rem;
+}
+
+.room-config-reset-form {
+  margin: 0;
+}
+
+.admin-management-card .card-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1rem 1.1rem;
+  border-left: 2px solid var(--brand-accent);
+}
+
+.admin-management-copy h2 {
+  margin: 0 0 0.3rem;
+}
+
+.admin-management-copy p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.admin-management-card .btn {
+  flex: 0 0 auto;
 }
 
 .public-confirmation-shell {
@@ -1418,10 +1546,34 @@ a {
 
   .room-config-heading {
     flex-direction: column;
+    gap: 0.65rem;
   }
 
   .room-capacity-summary {
     text-align: left;
+  }
+
+  .room-config-fields form {
+    grid-template-columns: 1fr;
+  }
+
+  .room-config-actions {
+    flex-direction: column;
+  }
+
+  .room-config-actions > .btn,
+  .room-config-reset-form .btn {
+    width: 100%;
+  }
+
+  .admin-management-card .card-body {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .admin-management-card .btn {
+    align-self: flex-start;
   }
 
   .confirmation-share-controls {
