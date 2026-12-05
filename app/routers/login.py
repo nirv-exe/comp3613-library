@@ -30,7 +30,15 @@ async def login_action_ajax(
 ):
     user_repo = UserRepository(db)
     auth_service = AuthService(user_repo)
-    access_token = auth_service.authenticate_user(username, password)
+    normalized_username = username.strip()
+    resolved_username = normalized_username
+    if normalized_username and user_repo.get_by_username(username) is not None:
+        resolved_username = username
+    access_token = (
+        auth_service.authenticate_user(resolved_username, password)
+        if normalized_username
+        else None
+    )
     if not access_token:
         flash(request, "Incorrect username or password", "danger")
         return RedirectResponse(
@@ -38,7 +46,7 @@ async def login_action_ajax(
             status_code=status.HTTP_303_SEE_OTHER,
         )
 
-    user = user_repo.get_by_username(username)
+    user = user_repo.get_by_username(resolved_username)
     dest = dashboard_route_name(user.role) if user else "user_home_view"
     request.session.pop("csrf_token", None)
     response = RedirectResponse(
