@@ -92,7 +92,8 @@ def _raise_service_error(result: dict[str, Any]) -> None:
 
 @router.post("/auth/login")
 def login(body: LoginBody) -> dict[str, Any]:
-    user = auth.login(body.email, body.password)
+    email = body.email.strip()
+    user = auth.login(email, body.password) if email else None
     if not user:
         raise HTTPException(status_code=401, detail="invalid credentials")
     return {
