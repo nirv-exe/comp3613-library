@@ -3,116 +3,242 @@
 
 {% block subpage_content %}
 
-<h1>Administrator dashboard</h1>
+<header class="page-heading">
+  <h1>Administrator dashboard</h1>
+  <p>Manage workshop room details and capacity. Booking decisions remain in the coordinator dashboard.</p>
+</header>
 
-<p>
-  Manage library workshop rooms, configure room capacities
-  and access booking management.
-</p>
-
-<section class="card mb-4">
+<section class="card dashboard-card admin-management-card mb-4" aria-labelledby="management-heading">
   <div class="card-body">
-    <h2 class="h4">Booking management</h2>
-
-    <p>
-      Access the coordinator dashboard to review and manage
-      library workshop bookings.
-    </p>
-
-    <a href="{{ url_for('coordinator_home_view') }}"
-       class="btn btn-primary">
+    <div class="admin-management-copy">
+      <h2 class="h4" id="management-heading">Booking management</h2>
+      <p>Access the coordinator dashboard to review and manage library workshop bookings.</p>
+    </div>
+    <a href="{{ url_for('coordinator_home_view') }}" class="btn btn-primary">
       Coordinator dashboard
     </a>
   </div>
 </section>
 
-<h2>Room configurations</h2>
-
-<p>
-  The default room capacity is 30 students.
-  Administrators can configure a custom capacity for each room.
-</p>
+<section class="dashboard-section" aria-labelledby="rooms-heading">
+  <div class="section-heading">
+    <h2 id="rooms-heading">Room configurations</h2>
+    <p>The default room capacity is 30 students. Set a custom capacity for rooms as needed.</p>
+  </div>
 
 {% for room in rooms %}
 
-<section class="card mb-3">
+<section class="card dashboard-card room-config-card mb-3" aria-labelledby="room-heading-{{ room.id }}">
   <div class="card-body">
-
-    <h3 class="h5">{{ room.name }}</h3>
-
-    <p>
-      <strong>Effective capacity:</strong>
-      {{ room.effective_capacity }} students
-    </p>
-
-    <p>
-      <strong>Capacity configuration:</strong>
-
-      {% if room.capacity is none %}
-        Default capacity
-      {% else %}
-        Custom capacity
-      {% endif %}
-    </p>
-
-    <form method="post"
-          action="{{ url_for('update_room_action', room_id=room.id) }}">
-
-      {% include "csrf_field.html" %}
-
-      <div class="mb-3">
-        <label for="room-name-{{ room.id }}" class="form-label">
-          Room name
-        </label>
-
-        <input type="text"
-               id="room-name-{{ room.id }}"
-               name="name"
-               class="form-control"
-               value="{{ room.name }}"
-               required>
+    <div class="room-config-heading">
+      <div>
+        <h3 class="h5" id="room-heading-{{ room.id }}">{{ room.name }}</h3>
+        <span class="capacity-mode {% if room.capacity is none %}capacity-mode--default{% else %}capacity-mode--custom{% endif %}">
+          {% if room.capacity is none %}Default capacity{% else %}Custom capacity{% endif %}
+        </span>
       </div>
+      <p class="room-capacity-summary">
+        Effective capacity: <strong>{{ room.effective_capacity }} students</strong>
+      </p>
+    </div>
 
-      <div class="mb-3">
-        <label for="room-capacity-{{ room.id }}" class="form-label">
-          Room capacity
-        </label>
+    <div class="room-config-fields">
+      <form id="room-update-form-{{ room.id }}"
+            method="post"
+            action="{{ url_for('update_room_action', room_id=room.id) }}">
+        {% include "csrf_field.html" %}
+        <div class="room-config-field">
+          <label for="room-name-{{ room.id }}" class="form-label">
+            Room name
+          </label>
+          <input type="text"
+                 id="room-name-{{ room.id }}"
+                 name="name"
+                 class="form-control"
+                 value="{{ room.name }}"
+                 required>
+        </div>
+        <div class="room-config-field">
+          <label for="room-capacity-{{ room.id }}" class="form-label">
+            Room capacity
+          </label>
+          <input type="number"
+                 id="room-capacity-{{ room.id }}"
+                 name="capacity"
+                 class="form-control"
+                 value="{{ room.effective_capacity }}"
+                 min="1"
+                 step="1"
+                 required>
+          <div class="form-text">Enter a whole number greater than zero.</div>
+        </div>
+      </form>
+    </div>
 
-        <input type="number"
-               id="room-capacity-{{ room.id }}"
-               name="capacity"
-               class="form-control"
-               value="{{ room.effective_capacity }}"
-               min="1"
-               step="1"
-               required>
-      </div>
-
-      <button type="submit" class="btn btn-primary">
+    <div class="room-config-actions">
+      <button type="submit"
+              form="room-update-form-{{ room.id }}"
+              class="btn btn-primary">
         Save changes
       </button>
-
-    </form>
-
-    <form method="post"
-          action="{{ url_for('reset_room_capacity_action', room_id=room.id) }}"
-          class="mt-3">
-
-      {% include "csrf_field.html" %}
-
-      <button type="submit" class="btn btn-outline-secondary">
-        Restore default capacity (30)
-      </button>
-
-    </form>
-
+      <form method="post"
+            action="{{ url_for('reset_room_capacity_action', room_id=room.id) }}"
+            class="room-config-reset-form"
+            data-restore-capacity-form>
+        {% include "csrf_field.html" %}
+        <button type="submit"
+                class="btn btn-outline-secondary"
+                data-restore-capacity-trigger
+                data-room-name="{{ room.name }}"
+                data-effective-capacity="{{ room.effective_capacity }}"
+                data-default-capacity="30"
+                {% if room.capacity is none %}disabled{% endif %}>
+          Restore default capacity (30)
+        </button>
+      </form>
+    </div>
   </div>
 </section>
 
 {% else %}
 
-<p>No rooms are currently configured.</p>
+<p class="alert alert-info feedback-message" role="status">No rooms are currently configured.</p>
 
 {% endfor %}
+</section>
 
+{% endblock %}
+
+{% block subpage_modals %}
+<div class="modal fade app-cancel-modal app-restore-capacity-modal"
+     id="restore-capacity-modal"
+     tabindex="-1"
+     aria-labelledby="restore-capacity-modal-title"
+     aria-describedby="restore-capacity-modal-message"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="restore-capacity-modal-title">Restore default capacity?</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p id="restore-capacity-modal-message">This will remove the room's custom capacity.</p>
+        <dl class="app-cancel-booking-details">
+          <div><dt>Room</dt><dd id="restore-capacity-room"></dd></div>
+          <div><dt>Current effective capacity</dt><dd id="restore-capacity-current"></dd></div>
+          <div><dt>Default capacity</dt><dd id="restore-capacity-default"></dd></div>
+        </dl>
+      </div>
+      <div class="modal-footer">
+        <button type="button"
+                class="btn btn-outline-secondary"
+                data-bs-dismiss="modal">
+          Keep current capacity
+        </button>
+        <button type="button" class="btn btn-primary" id="confirm-capacity-restoration">
+          Restore default capacity
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block subpage_scripts %}
+<script>
+  (() => {
+    const modalElement = document.getElementById("restore-capacity-modal");
+    const confirmButton = document.getElementById("confirm-capacity-restoration");
+    const roomName = document.getElementById("restore-capacity-room");
+    const currentCapacity = document.getElementById("restore-capacity-current");
+    const defaultCapacity = document.getElementById("restore-capacity-default");
+    const forms = document.querySelectorAll("[data-restore-capacity-form]");
+
+    if (!modalElement || forms.length === 0) {
+      return;
+    }
+
+    const modal = window.bootstrap && window.bootstrap.Modal
+      ? window.bootstrap.Modal.getOrCreateInstance(modalElement)
+      : null;
+    let activeForm = null;
+    let activeTrigger = null;
+
+    forms.forEach(form => {
+      form.addEventListener("submit", event => {
+        if (form.dataset.modalConfirmed === "true") {
+          form.dataset.modalConfirmed = "false";
+          return;
+        }
+
+        event.preventDefault();
+        if (form.dataset.submissionStarted === "true") {
+          return;
+        }
+        if (!modal) {
+          console.error("The room capacity confirmation modal is unavailable.");
+          return;
+        }
+
+        activeForm = form;
+        activeTrigger = form.querySelector("[data-restore-capacity-trigger]");
+        roomName.textContent = activeTrigger.dataset.roomName;
+        currentCapacity.textContent = `${activeTrigger.dataset.effectiveCapacity} students`;
+        defaultCapacity.textContent = `${activeTrigger.dataset.defaultCapacity} students`;
+        modal.show();
+      });
+    });
+
+    confirmButton.addEventListener("click", () => {
+      if (!activeForm || activeForm.dataset.submissionStarted === "true") {
+        return;
+      }
+      if (!activeForm.reportValidity()) {
+        return;
+      }
+
+      activeForm.dataset.modalConfirmed = "true";
+      activeForm.dataset.submissionStarted = "true";
+      confirmButton.disabled = true;
+      if (typeof activeForm.requestSubmit === "function") {
+        activeForm.requestSubmit(activeTrigger);
+      } else {
+        activeForm.submit();
+      }
+    });
+
+    modalElement.addEventListener("hidden.bs.modal", () => {
+      if (activeTrigger && activeTrigger.isConnected) {
+        activeTrigger.focus();
+      }
+      activeForm = null;
+      activeTrigger = null;
+      confirmButton.disabled = false;
+    });
+  })();
+
+  (() => {
+    const toastMessage = document.getElementById("confirmation-toast-message");
+    const backendMessage = "room name already exists";
+    const displayMessage = "A room with this name already exists.";
+
+    if (!toastMessage) {
+      return;
+    }
+
+    const observer = new MutationObserver(() => {
+      if (toastMessage.textContent === backendMessage) {
+        toastMessage.textContent = displayMessage;
+        observer.disconnect();
+      }
+    });
+
+    observer.observe(toastMessage, { childList: true });
+    if (toastMessage.textContent === backendMessage) {
+      toastMessage.textContent = displayMessage;
+      observer.disconnect();
+    }
+  })();
+</script>
 {% endblock %}

@@ -2,10 +2,51 @@
 {% block title %}Coordinator dashboard · StackRoom{% endblock %}
 
 {% block subpage_content %}
+{% macro readable_value(value) -%}
+  {{ value|replace('-', ' ')|replace('_', ' ')|title if value else 'N/A' }}
+{%- endmacro %}
+{% macro decision_stage_label(stage) -%}
+  {% if stage == 'submission' %}Submission
+  {% elif stage == 'approval' %}Approval
+  {% elif stage == 'displacement' %}Displacement
+  {% elif stage == 'capacity-check' %}Capacity check
+  {% elif stage == 'manual-rejection' %}Manual rejection
+  {% else %}{{ readable_value(stage) }}
+  {% endif %}
+{%- endmacro %}
+{% macro decision_reason_label(reason) -%}
+  {% if reason == 'slot free' %}Slot available
+  {% elif reason == 'earlier request wins' %}Earlier request has priority
+  {% elif reason == 'larger cohort coordinator override' %}Authorised larger-cohort override
+  {% else %}{{ readable_value(reason) }}
+  {% endif %}
+{%- endmacro %}
+{% macro evaluation_outcome(decision) -%}
+  {% set stage = decision['stage'] %}
+  {% set outcome = decision['decision'] %}
+  {% set booking_status = decision['booking_status'] %}
+  {% if stage == 'submission' and outcome == 'accept' and booking_status == 'pending' %}
+    Request validated
+  {% elif stage == 'submission' and outcome == 'reject' and booking_status in ['pending', 'rejected'] %}
+    Conflict detected
+  {% elif stage == 'capacity-check' and outcome == 'reject' and booking_status == 'rejected' %}
+    Conflict detected
+  {% elif stage == 'approval' and outcome == 'accept' and booking_status == 'accepted' %}
+    Approved
+  {% elif stage == 'approval' and outcome == 'reject' and booking_status == 'pending' %}
+    Approval denied
+  {% elif stage == 'displacement' and outcome == 'reject' and booking_status == 'rejected' %}
+    Displaced
+  {% elif stage == 'manual-rejection' and outcome == 'reject' and booking_status == 'rejected' %}
+    Rejected
+  {% else %}
+    {{ readable_value(outcome) }}
+  {% endif %}
+{%- endmacro %}
 
 <div class="coordinator-dashboard">
 
-    {% set counts = namespace(total=0, pending=0, accepted=0, rejected=0) %}
+    {% set counts = namespace(total=0, pending=0, accepted=0, rejected=0, cancelled=0) %}
     {% for booking in bookings %}
     {% set counts.total = counts.total + 1 %}
     {% if booking['status'] == 'pending' %}
@@ -14,6 +55,8 @@
     {% set counts.accepted = counts.accepted + 1 %}
     {% elif booking['status'] == 'rejected' %}
     {% set counts.rejected = counts.rejected + 1 %}
+    {% elif booking['status'] == 'cancelled' %}
+    {% set counts.cancelled = counts.cancelled + 1 %}
     {% endif %}
     {% endfor %}
 
@@ -30,7 +73,7 @@
 
     <section class="coordinator-stats" aria-label="Booking summary">
 
-        <article class="coordinator-stat">
+        <article class="coordinator-stat coordinator-stat--total">
             <span class="coordinator-stat-label">Total bookings</span>
             <strong>{{ counts.total }}</strong>
             <span class="coordinator-stat-note">All recorded requests</span>
@@ -54,6 +97,12 @@
             <span class="coordinator-stat-note">Unapproved requests</span>
         </article>
 
+        <article class="coordinator-stat coordinator-stat--cancelled">
+            <span class="coordinator-stat-label">Cancelled bookings</span>
+            <strong>{{ counts.cancelled }}</strong>
+            <span class="coordinator-stat-note">Cancelled requests</span>
+        </article>
+
     </section>
 
     <section class="coordinator-panel">
@@ -63,13 +112,15 @@
                 <h2>Booking requests</h2>
                 <p>Review submissions and manage their status.</p>
             </div>
-            <span class="coordinator-count">{{ counts.total }} records</span>
+            <span class="coordinator-count" id="coordinator-record-count" aria-live="polite">
+                {{ counts.total }} {{ 'record' if counts.total == 1 else 'records' }}
+            </span>
         </div>
 
         <div class="coordinator-filters">
             <div>
-                <label for="roomFilter">Room</label>
-                <select id="roomFilter" class="form-select">
+                <label class="form-label" for="roomFilter">Room</label>
+                <select id="roomFilter" class="form-select" aria-controls="bookingsTable">
                     <option value="">All rooms</option>
                     {% for room in rooms %}
                     <option value="{{ room['id'] }}">{{ room['name'] }}</option>
@@ -78,13 +129,13 @@
             </div>
 
             <div>
-                <label for="dateFilter">Booking date</label>
-                <input type="date" id="dateFilter" class="form-control">
+                <label class="form-label" for="dateFilter">Booking date</label>
+                <input type="date" id="dateFilter" class="form-control" aria-controls="bookingsTable">
             </div>
 
             <div>
-                <label for="statusFilter">Status</label>
-                <select id="statusFilter" class="form-select">
+                <label class="form-label" for="statusFilter">Status</label>
+                <select id="statusFilter" class="form-select" aria-controls="bookingsTable">
                     <option value="">All statuses</option>
                     <option value="pending">Pending</option>
                     <option value="accepted">Accepted</option>
@@ -96,16 +147,17 @@
 
         <div class="table-responsive coordinator-table-wrap">
             <table class="table app-table coordinator-table" id="bookingsTable">
+                <caption class="visually-hidden">Workshop booking requests and available coordinator actions</caption>
                 <thead>
                     <tr>
-                        <th>ID</th>
-                        <th>Room / Course</th>
-                        <th>Date &amp; time</th>
-                        <th>Headcount</th>
-                        <th>Submitted</th>
-                        <th>Status</th>
-                        <th>Conflict</th>
-                        <th>Actions</th>
+                        <th scope="col">ID</th>
+                        <th scope="col">Room / Course / Resources</th>
+                        <th scope="col">Date &amp; time</th>
+                        <th scope="col">Headcount</th>
+                        <th scope="col">Submitted</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Conflict</th>
+                        <th scope="col">Actions</th>
                     </tr>
                 </thead>
 
@@ -133,6 +185,10 @@
                                     {{ room_info.value['name'] if room_info.value else 'Room ' ~ booking['room_id'] }}
                                 </strong>
                                 <span>{{ booking['course_code'] }}</span>
+                                <details class="coordinator-resources">
+                                    <summary>Workshop resources</summary>
+                                    <p>{{ booking['resources'] or 'No resources specified.' }}</p>
+                                </details>
                             </div>
                         </td>
 
@@ -154,7 +210,10 @@
                         </td>
 
                         <td class="coordinator-submitted">
-                            {{ booking['created_at'] }}
+                            <time class="coordinator-timestamp" data-coordinator-timestamp
+                                  datetime="{{ booking['created_at'] or '' }}">
+                                {{ booking['created_at'] or 'N/A' }}
+                            </time>
                         </td>
 
                         <td>
@@ -163,11 +222,12 @@
                             </span>
                         </td>
 
-                        <td class="conflict-cell">
-                            <span class="coordinator-conflict-neutral">Checking...</span>
+                        <td class="conflict-cell" aria-live="polite">
+                            <span class="coordinator-conflict-neutral">Checking for overlapping bookings</span>
                         </td>
 
                         <td class="coordinator-actions-cell">
+                            <div class="coordinator-actions">
                             {% if booking['status'] == 'pending' %}
 
                             <form method="post"
@@ -179,15 +239,26 @@
                             </form>
 
                             <form method="post"
-                                action="{{ url_for('reject_booking_action', booking_id=booking['id']) }}">
+                                action="{{ url_for('reject_booking_action', booking_id=booking['id']) }}"
+                                onsubmit="if (this.dataset.modalConfirmed === 'true') { this.dataset.modalConfirmed = 'false'; return true; } return confirm('Are you sure you want to reject this booking?');">
                                 {% include "csrf_field.html" %}
-                                <button type="submit" class="btn btn-sm btn-outline-danger coordinator-action-btn">
+                                <button type="submit" class="btn btn-sm btn-outline-danger coordinator-action-btn"
+                                    data-reject-modal-trigger
+                                    data-course-code="{{ booking['course_code'] }}"
+                                    data-room-name="{{ room_info.value['name'] if room_info.value else 'Room ' ~ booking['room_id'] }}"
+                                    data-booking-date="{{ booking['preferred_date'] }}"
+                                    data-start-time="{{ booking['start_time'] }}"
+                                    data-end-time="{{ booking['end_time'] }}"
+                                    data-headcount="{{ booking['headcount'] }}">
                                     Reject
                                 </button>
                             </form>
 
                             <details class="coordinator-override">
                                 <summary>Override approval</summary>
+                                <p class="coordinator-override-note">
+                                    Override eligibility is checked when submitted; a displayed overlap is not required.
+                                </p>
 
                                 <form method="post"
                                     action="{{ url_for('override_booking_action', booking_id=booking['id']) }}"
@@ -203,7 +274,7 @@
                                         class="form-control" rows="3" minlength="1" required
                                         placeholder="Explain why this larger cohort should be approved."></textarea>
 
-                                    <button type="submit" class="btn btn-sm btn-warning">
+                                    <button type="submit" class="btn btn-sm btn-warning coordinator-action-btn">
                                         Override &amp; approve
                                     </button>
                                 </form>
@@ -214,13 +285,22 @@
                             {% if booking['status'] in ['pending', 'accepted'] %}
                             <form method="post"
                                 action="{{ url_for('cancel_booking_action', booking_id=booking['id']) }}"
-                                onsubmit="return confirm('Are you sure you want to cancel this booking?');">
+                                onsubmit="if (this.dataset.modalConfirmed === 'true') { this.dataset.modalConfirmed = 'false'; return true; } return confirm('Are you sure you want to cancel this workshop booking?');">
                                 {% include "csrf_field.html" %}
-                                <button type="submit" class="btn btn-sm btn-outline-secondary coordinator-action-btn">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary coordinator-action-btn"
+                                    data-cancel-modal-trigger
+                                    data-course-code="{{ booking['course_code'] }}"
+                                    data-room-name="{{ room_info.value['name'] if room_info.value else 'Room ' ~ booking['room_id'] }}"
+                                    data-booking-date="{{ booking['preferred_date'] }}"
+                                    data-start-time="{{ booking['start_time'] }}"
+                                    data-end-time="{{ booking['end_time'] }}"
+                                    data-headcount="{{ booking['headcount'] }}"
+                                    data-booking-status="{{ booking['status'] }}">
                                     Cancel
                                 </button>
                             </form>
                             {% endif %}
+                            </div>
                         </td>
                     </tr>
 
@@ -235,31 +315,37 @@
                 </tbody>
             </table>
         </div>
+        <p id="coordinator-filter-empty" class="alert alert-info feedback-message mt-3 mb-0" role="status" hidden>
+            No booking requests match the selected filters.
+        </p>
     </section>
 
     <section class="coordinator-panel coordinator-history">
         <div class="coordinator-section-heading">
             <div>
                 <span class="coordinator-eyebrow">SYSTEM RECORDS</span>
-                <h2>Conflict decision history</h2>
-                <p>Review recorded decisions, resolution reasons and override justifications.</p>
+                <h2>Booking decision history</h2>
+                <p>Review booking submissions, approval decisions, conflict outcomes and override justifications.</p>
             </div>
-            <span class="coordinator-count">{{ conflict_decisions|length }} entries</span>
+            <span class="coordinator-count">
+                {{ conflict_decisions|length }} {{ 'entry' if conflict_decisions|length == 1 else 'entries' }}
+            </span>
         </div>
 
+        {% if conflict_decisions %}
         <div class="table-responsive coordinator-table-wrap">
-            <table class="table app-table coordinator-table">
+            <table class="table app-table coordinator-table coordinator-decision-history">
                 <thead>
                     <tr>
-                        <th>Booking</th>
-                        <th>Stage</th>
-                        <th>Decision</th>
-                        <th>Reason</th>
-                        <th>Policy</th>
-                        <th>Status</th>
-                        <th>Override</th>
-                        <th>Justification</th>
-                        <th>Recorded at</th>
+                        <th scope="col">Booking</th>
+                        <th scope="col">Stage</th>
+                        <th scope="col">Evaluation outcome</th>
+                        <th scope="col">Reason</th>
+                        <th scope="col">Policy</th>
+                        <th scope="col">Booking status at decision</th>
+                        <th scope="col">Override</th>
+                        <th scope="col">Justification</th>
+                        <th scope="col">Recorded at</th>
                     </tr>
                 </thead>
 
@@ -267,11 +353,27 @@
                     {% for decision in conflict_decisions %}
                     <tr>
                         <td>#{{ decision['booking_id'] or 'N/A' }}</td>
-                        <td>{{ decision['stage'] }}</td>
-                        <td>{{ decision['decision'] }}</td>
-                        <td class="coordinator-reason">{{ decision['reason'] }}</td>
-                        <td>{{ decision['policy'] or 'N/A' }}</td>
-                        <td>{{ decision['booking_status'] or 'N/A' }}</td>
+                        <td>{{ decision_stage_label(decision['stage']) }}</td>
+                        <td>{{ evaluation_outcome(decision) }}</td>
+                        <td class="coordinator-reason">{{ decision_reason_label(decision['reason']) }}</td>
+                        <td class="coordinator-policy">
+                            {% if decision['policy'] == 'earlier-request-wins' %}
+                            First Come, First Served (FCFS)
+                            {% elif decision['policy'] == 'larger-cohort-override' %}
+                            Larger-cohort override
+                            {% else %}
+                            {{ readable_value(decision['policy']) }}
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if decision['booking_status'] %}
+                            <span class="status-indicator status-indicator--{{ decision['booking_status'] }}">
+                                {{ decision['booking_status']|capitalize }}
+                            </span>
+                            {% else %}
+                            N/A
+                            {% endif %}
+                        </td>
                         <td>
                             {% if decision['override_used'] %}
                             <span class="coordinator-yes">Yes</span>
@@ -279,22 +381,26 @@
                             <span class="coordinator-no">No</span>
                             {% endif %}
                         </td>
-                        <td class="coordinator-reason">
+                        <td class="coordinator-reason coordinator-justification">
                             {{ decision['override_justification'] or 'N/A' }}
                         </td>
-                        <td class="coordinator-submitted">{{ decision['created_at'] }}</td>
-                    </tr>
-                    {% else %}
-                    <tr>
-                        <td colspan="9" class="coordinator-empty">
-                            <strong>No conflict decisions recorded</strong>
-                            <span>Decision records will appear here as bookings are processed.</span>
+                        <td class="coordinator-submitted">
+                            <time class="coordinator-timestamp" data-coordinator-timestamp
+                                  datetime="{{ decision['created_at'] or '' }}">
+                                {{ decision['created_at'] or 'N/A' }}
+                            </time>
                         </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+        {% else %}
+        <div class="coordinator-empty">
+            <strong>No booking decisions recorded</strong>
+            <span>Decision records will appear here as bookings are processed.</span>
+        </div>
+        {% endif %}
     </section>
 
 </div>
@@ -306,10 +412,16 @@
     const roomFilter = document.getElementById("roomFilter");
     const dateFilter = document.getElementById("dateFilter");
     const statusFilter = document.getElementById("statusFilter");
+    const filterEmptyState = document.getElementById("coordinator-filter-empty");
+    const recordCountDisplay = document.getElementById("coordinator-record-count");
 
     const bookingRows = Array.from(
         document.querySelectorAll(".booking-row")
     );
+
+    function recordCountLabel(count) {
+        return `${count} ${count === 1 ? "record" : "records"}`;
+    }
 
     function applyFilters() {
         const selectedRoom = roomFilter.value;
@@ -329,11 +441,52 @@
             row.style.display =
                 matchesRoom && matchesDate && matchesStatus ? "" : "none";
         });
+        const visibleCount = bookingRows.filter(
+            row => row.style.display !== "none"
+        ).length;
+        const filtersActive = selectedRoom || selectedDate || selectedStatus;
+        recordCountDisplay.textContent = filtersActive
+            ? `Showing ${recordCountLabel(visibleCount)} of ${recordCountLabel(bookingRows.length)}`
+            : recordCountLabel(bookingRows.length);
+        filterEmptyState.hidden =
+            bookingRows.length === 0 ||
+            bookingRows.some(row => row.style.display !== "none");
     }
 
     roomFilter.addEventListener("change", applyFilters);
     dateFilter.addEventListener("change", applyFilters);
     statusFilter.addEventListener("change", applyFilters);
+
+    function formatCoordinatorTimestamp(timestampElement) {
+        const rawTimestamp = timestampElement.dateTime;
+        const parsedTimestamp = new Date(rawTimestamp);
+        if (!rawTimestamp || Number.isNaN(parsedTimestamp.getTime())) {
+            return;
+        }
+
+        const parts = new Intl.DateTimeFormat("en-US", {
+            timeZone: "America/Port_of_Spain",
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            second: "2-digit",
+            hour12: true,
+        }).formatToParts(parsedTimestamp);
+        const partValue = name => {
+            const matchingPart = parts.find(part => part.type === name);
+            return matchingPart ? matchingPart.value : "";
+        };
+        timestampElement.textContent =
+            `${partValue("day")} ${partValue("month")} ${partValue("year")}, ` +
+            `${partValue("hour")}:${partValue("minute")}:${partValue("second")} ` +
+            `${partValue("dayPeriod")} (AST)`;
+    }
+
+    document.querySelectorAll("[data-coordinator-timestamp]").forEach(
+        formatCoordinatorTimestamp
+    );
 
     // Detect overlapping pending or accepted bookings.
     const activeStatuses = ["pending", "accepted"];

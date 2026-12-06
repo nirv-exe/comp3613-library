@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Workshop confirmation · StackRoom{% endblock %}
+
+{% block content %}
+<div class="app-shell public-confirmation-shell">
+  <header class="app-topbar">
+    <a class="brand-wordmark" href="{{ url_for('index_view') }}">StackRoom</a>
+  </header>
+  <main class="app-main public-confirmation-main">
+    <article class="public-confirmation-card">
+      <header class="page-heading">
+        <h1>Workshop booking confirmation</h1>
+        <p class="alert alert-success feedback-message" role="status">This booking is accepted.</p>
+      </header>
+
+      <dl class="row confirmation-details">
+        <dt class="col-sm-4">Confirmation code</dt>
+        <dd class="col-sm-8"><strong>{{ booking.confirmation_code }}</strong></dd>
+
+        <dt class="col-sm-4">Course code</dt>
+        <dd class="col-sm-8">{{ booking.course_code }}</dd>
+
+        <dt class="col-sm-4">Room</dt>
+        <dd class="col-sm-8">{{ room_name }}</dd>
+
+        <dt class="col-sm-4">Date</dt>
+        <dd class="col-sm-8">{{ booking.preferred_date }}</dd>
+
+        <dt class="col-sm-4">Start and end time</dt>
+        <dd class="col-sm-8">{{ booking.start_time }}–{{ booking.end_time }}</dd>
+      </dl>
+    </article>
+  </main>
+</div>
+{% endblock %}

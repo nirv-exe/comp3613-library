@@ -328,7 +328,7 @@ def test_confirmation_is_owner_only_and_requires_accepted_booking(
     assert "Workshop A" in valid.text
     assert "2099-03-15" in valid.text
     assert "Projector" in valid.text
-    assert "/lecturer/confirmations/CONF-OWN" in valid.text
+    assert "http://testserver/confirmations/CONF-OWN" in valid.text
     assert other_owner.status_code == 404
     assert rejected.status_code == 404
 

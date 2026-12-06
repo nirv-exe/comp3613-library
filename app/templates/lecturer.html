@@ -2,19 +2,24 @@
 {% block title %}Lecturer dashboard · StackRoom{% endblock %}
 
 {% block subpage_content %}
-<h1>Workshop rooms</h1>
-<p>Browse rooms, check booked time slots, and manage your workshop requests.</p>
+<header class="page-heading">
+  <h1>Lecturer dashboard</h1>
+  <p>Browse rooms, check availability, and manage your workshop requests.</p>
+</header>
 
-<section aria-labelledby="rooms-heading">
-  <h2 id="rooms-heading">Workshop rooms</h2>
+<section class="dashboard-section lecturer-dashboard-section lecturer-room-section" aria-labelledby="rooms-heading">
+  <div class="section-heading">
+    <h2 id="rooms-heading">Workshop rooms</h2>
+    <p>Available rooms and their current student capacity.</p>
+  </div>
   {% if rooms %}
   <div class="row g-3">
     {% for room in rooms %}
     <div class="col-md-4">
-      <article class="card h-100">
+      <article class="card room-card h-100">
         <div class="card-body">
           <h3 class="h5 card-title">{{ room.name }}</h3>
-          <p class="card-text">Effective capacity: {{ room.effective_capacity }}</p>
+          <p class="card-text">Effective capacity: {{ room.effective_capacity }} students</p>
         </div>
       </article>
     </div>
@@ -25,10 +30,13 @@
   {% endif %}
 </section>
 
-<section class="mt-4" aria-labelledby="availability-heading">
-  <h2 id="availability-heading">Booked time slots</h2>
+<section class="dashboard-section lecturer-dashboard-section lecturer-availability-section" aria-labelledby="availability-heading">
+  <div class="section-heading">
+    <h2 id="availability-heading">Room availability</h2>
+    <p>Pending requests and accepted bookings for the selected room and date.</p>
+  </div>
   {% if rooms %}
-  <form method="get" action="{{ url_for('lecturer_home_view') }}" class="row g-3 align-items-end mb-3">
+  <form method="get" action="{{ url_for('lecturer_home_view') }}" class="dashboard-form row g-3 align-items-end mb-3">
     <div class="col-md-5">
       <label class="form-label" for="schedule-room">Room</label>
       <select class="form-select" id="schedule-room" name="room_id" required>
@@ -51,6 +59,7 @@
   {% if booked_slots %}
   <div class="table-responsive">
     <table class="table app-table">
+      <caption class="visually-hidden">Booked time slots for the selected room and date</caption>
       <thead>
         <tr>
           <th scope="col">Start</th>
@@ -75,10 +84,13 @@
   {% endif %}
 </section>
 
-<section class="mt-4" aria-labelledby="request-heading">
-  <h2 id="request-heading">Request a workshop booking</h2>
+<section class="dashboard-section lecturer-dashboard-section" aria-labelledby="request-heading">
+  <div class="section-heading">
+    <h2 id="request-heading">Request a workshop booking</h2>
+    <p>Provide the workshop details and resources coordinators need to review your request.</p>
+  </div>
   {% if rooms %}
-  <form method="post" action="{{ url_for('lecturer_booking_create') }}" class="row g-3">
+  <form method="post" action="{{ url_for('lecturer_booking_create') }}" class="dashboard-form row g-3">
     {% include "csrf_field.html" %}
     <div class="col-md-6">
       <label class="form-label" for="course-code">Course code</label>
@@ -111,6 +123,7 @@
     <div class="col-12">
       <label class="form-label" for="resources">Required resources</label>
       <textarea class="form-control" id="resources" name="resources" rows="2" required maxlength="500"></textarea>
+      <div class="form-text">List equipment or materials needed for the workshop.</div>
     </div>
     <div class="col-12">
       <button class="btn btn-primary" type="submit">Submit booking request</button>
@@ -122,11 +135,15 @@
   {% endif %}
 </section>
 
-<section class="mt-4" aria-labelledby="my-bookings-heading">
-  <h2 id="my-bookings-heading">My bookings</h2>
+<section class="dashboard-section lecturer-dashboard-section" aria-labelledby="my-bookings-heading">
+  <div class="section-heading">
+    <h2 id="my-bookings-heading">My bookings</h2>
+    <p>Review request status, open accepted confirmations, or cancel eligible bookings.</p>
+  </div>
   {% if my_bookings %}
   <div class="table-responsive">
-    <table class="table app-table">
+    <table class="table app-table lecturer-bookings-table">
+      <caption class="visually-hidden">Your workshop booking requests and current statuses</caption>
       <thead>
         <tr>
           <th scope="col">Course</th>
@@ -142,17 +159,31 @@
         <tr>
           <td>{{ booking.course_code }}</td>
           <td>{{ booking.room_name }}</td>
-          <td>{{ booking.preferred_date }} · {{ booking.start_time }}–{{ booking.end_time }}</td>
+          <td class="booking-datetime">
+            <span class="booking-date">{{ booking.preferred_date }}</span>
+            <span class="booking-time">{{ booking.start_time }}–{{ booking.end_time }}</span>
+          </td>
           <td>{{ booking.headcount }}</td>
           <td><span class="status-indicator status-indicator--{{ booking.status }}">{{ booking.status|title }}</span></td>
-          <td>
+          <td class="booking-actions">
             {% if booking.confirmation_url %}
             <a class="btn btn-sm btn-outline-primary" href="{{ booking.confirmation_url }}">View confirmation</a>
             {% endif %}
             {% if booking.can_cancel %}
-            <form method="post" action="{{ url_for('lecturer_booking_cancel', booking_id=booking.id) }}" class="d-inline" onsubmit="return confirm('Cancel this booking?');">
+            <form method="post" action="{{ url_for('lecturer_booking_cancel', booking_id=booking.id) }}" class="d-inline"
+              onsubmit="if (this.dataset.modalConfirmed === 'true') { this.dataset.modalConfirmed = 'false'; return true; } return confirm('Are you sure you want to cancel this workshop booking?');">
               {% include "csrf_field.html" %}
-              <button class="btn btn-sm btn-outline-danger" type="submit">Cancel</button>
+              <button class="btn btn-sm btn-outline-danger" type="submit"
+                data-cancel-modal-trigger
+                data-course-code="{{ booking.course_code }}"
+                data-room-name="{{ booking.room_name }}"
+                data-booking-date="{{ booking.preferred_date }}"
+                data-start-time="{{ booking.start_time }}"
+                data-end-time="{{ booking.end_time }}"
+                data-headcount="{{ booking.headcount }}"
+                data-booking-status="{{ booking.status }}">
+                Cancel
+              </button>
             </form>
             {% endif %}
           </td>

@@ -2,10 +2,12 @@
 {% block title %}Booking confirmation · StackRoom{% endblock %}
 
 {% block subpage_content %}
-<h1>Workshop booking confirmation</h1>
-<p class="alert alert-success feedback-message" role="status">This booking has been accepted.</p>
+<header class="page-heading">
+  <h1>Workshop booking confirmation</h1>
+  <p class="alert alert-success feedback-message" role="status">This booking has been accepted.</p>
+</header>
 
-<dl class="row">
+<dl class="row confirmation-details">
   <dt class="col-sm-3">Confirmation code</dt>
   <dd class="col-sm-9"><strong>{{ booking.confirmation_code }}</strong></dd>
 
@@ -30,9 +32,65 @@
 
 <section aria-labelledby="share-heading">
   <h2 id="share-heading">Share this confirmation</h2>
-  <p>The link is available to the booking owner after signing in to StackRoom:</p>
-  <p><a href="{{ share_url }}">{{ share_url }}</a></p>
+  <p>Anyone with this read-only link can view these workshop details:</p>
+  <div class="confirmation-share-controls">
+    <a class="confirmation-share-link" id="confirmation-share-url" href="{{ share_url }}">{{ share_url }}</a>
+    <button class="btn btn-outline-primary" id="copy-confirmation-link" type="button"
+            data-copy-url="{{ share_url }}">
+      Copy link
+    </button>
+  </div>
 </section>
 
-<a class="btn btn-outline-secondary" href="{{ url_for('lecturer_home_view') }}">Back to my bookings</a>
+<a class="btn btn-outline-secondary confirmation-back-link" href="{{ url_for('lecturer_home_view') }}">Back to my bookings</a>
+{% endblock %}
+
+{% block subpage_scripts %}
+<script>
+  const copyConfirmationButton = document.getElementById("copy-confirmation-link");
+
+  function copyUsingFallback(text) {
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    textArea.setAttribute("readonly", "");
+    textArea.style.position = "fixed";
+    textArea.style.opacity = "0";
+    document.body.appendChild(textArea);
+    textArea.select();
+    try {
+      return document.execCommand("copy");
+    } finally {
+      textArea.remove();
+    }
+  }
+
+  copyConfirmationButton.addEventListener("click", async () => {
+    const publicUrl = copyConfirmationButton.dataset.copyUrl;
+    let copied = false;
+
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(publicUrl);
+        copied = true;
+      }
+    } catch (clipboardError) {
+      copied = false;
+    }
+
+    if (!copied) {
+      try {
+        copied = copyUsingFallback(publicUrl);
+      } catch (fallbackError) {
+        copied = false;
+      }
+    }
+
+    window.showConfirmationToast(
+      copied
+        ? "Confirmation link copied."
+        : "Unable to copy link. Please copy it manually.",
+      copied ? "success" : "error",
+    );
+  });
+</script>
 {% endblock %}
